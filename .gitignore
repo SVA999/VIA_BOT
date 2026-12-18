@@ -1,0 +1,28 @@
+# Dependencias y archivos generados
+node_modules/
+.wrangler/
+dist/
+*.log
+
+# Secretos: nunca se suben (claves de Telegram, Anthropic, Gemini…)
+.dev.vars
+.dev.vars.*
+!.dev.vars.example
+!.dev.vars.sim
+.env
+.env.*
+
+# Datos personales: hojas de cálculo, exportaciones y respaldos de la base de datos
+*.xlsx
+*.xls
+*.csv
+*.sqlite
+*.sqlite3
+*.db
+
+# Configuración local de herramientas
+.claude/
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

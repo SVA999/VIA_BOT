@@ -1,0 +1,5 @@
+# Solo para la simulación (npm run dev:sim). No llama a Telegram ni a ninguna IA.
+TELEGRAM_BOT_TOKEN=000000:dry-run
+TELEGRAM_WEBHOOK_SECRET=local-secret-123
+ADMIN_SETUP_CODE=setup-local-12345
+TELEGRAM_DRY_RUN=1

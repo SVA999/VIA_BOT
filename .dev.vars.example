@@ -1,0 +1,19 @@
+# Copia este archivo como .dev.vars y llena tus datos (no se sube a git).
+# Se usa con "npm run dev" + "npm run bot:local" para probar tu bot REAL desde el PC.
+
+# Token que te da @BotFather
+TELEGRAM_BOT_TOKEN=
+# Inventa una cadena larga (solo letras, números, _ y -)
+TELEGRAM_WEBHOOK_SECRET=
+# Inventa un código (mínimo 8 letras/números). Con él te vuelves administrador.
+ADMIN_SETUP_CODE=
+# 0 = el bot contesta de verdad por Telegram
+TELEGRAM_DRY_RUN=0
+
+# IA (opcional; sin clave el bot funciona con el formato simple "45000 mercado efectivo").
+# Para probar gratis: clave de Google AI Studio (solo datos de prueba, ver README).
+GEMINI_API_KEY=
+# Para uso real: clave de la Consola de Anthropic (Claude Haiku 5.5).
+ANTHROPIC_API_KEY=
+# "gemini", "anthropic" o vacío (automático: primero Claude si hay clave)
+AI_PROVIDER=
