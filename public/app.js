@@ -141,7 +141,7 @@
   $$(".toast").forEach((toast) => {
     const close = () => {
       toast.classList.add("is-leaving");
-      setTimeout(() => toast.remove(), 200);
+      setTimeout(() => toast.remove(), 150);
     };
     $("[data-toast-close]", toast)?.addEventListener("click", close);
     setTimeout(close, 5000);

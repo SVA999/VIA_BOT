@@ -52,7 +52,10 @@ Rediseño visual y de interacción de todas las páginas del panel. No cambia re
 
 ### Retroalimentación
 - **UI-9** Todo elemento interactivo tiene estados *hover*, *active* (leve hundimiento) y *focus-visible* (anillo de 3 px con contraste AA).
-- **UI-10** Transiciones de 120–200 ms en botones, menú, hoja inferior y avisos; animación de entrada sutil de las tarjetas. Con `prefers-reduced-motion: reduce` se desactivan.
+- **UI-10** Movimiento con propósito (revisión con los principios de Emil Kowalski): curvas *ease-out* fuertes; todo lo tocable se encoge un poco al presionar (`scale(0.97)`);
+  la hoja Registrar y el menú usan una curva tipo cajón (≈ 340 ms) con fondo que aparece con fundido; el diálogo de confirmar aparece desde el centro;
+  los avisos salen más rápido de lo que entran. Las tarjetas **no** se animan en cada página (se ven decenas de veces al día); solo los KPI tienen una entrada breve.
+  Los efectos de hover con movimiento solo aplican con mouse (`hover: hover`). Con `prefers-reduced-motion: reduce` se desactivan.
 - **UI-11** Avisos (*toasts*) arriba en móvil, con ícono, color por tipo (éxito, advertencia, error), `role="status"`/`aria-live="polite"`, y se ocultan a los 5 s (se pueden cerrar).
 - **UI-12** Acciones destructivas (borrar, cerrar deuda, quitar miembro) piden confirmación en un diálogo accesible (`<dialog>`); sin JS, en una página de confirmación.
 - **UI-13** Estados vacíos didácticos: ícono, una frase de qué significa y un botón con la siguiente acción ("Aún no hay gastos este mes. Registra el primero").
