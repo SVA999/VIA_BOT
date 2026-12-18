@@ -4,7 +4,7 @@ import type { FC } from "hono/jsx";
 import type { Draft, PersonContext, Transaction } from "../../domain/types";
 import { activeCategories, isSpendable } from "../../domain/types";
 import { formatMoney } from "../../domain/money";
-import { adjustBalance } from "../../services/record";
+import { adjustBalance, balanceWarning } from "../../services/record";
 import { RegisterForm, type RegisterValues } from "../components/tx";
 import { Icon, Layout, PageHeader } from "../components/ui";
 import { href, id, parseMoney, safePath, text, validDate, withFlash } from "../forms";
@@ -128,6 +128,22 @@ export function registerRoutes() {
         422,
       );
     }
+    // Saldo insuficiente (LIB-7): avisa una vez; "Guardar igual" reenvía con force=1
+    const warning = body.force === "1" ? null : await balanceWarning(c.get("app").repos, p.ctx, parsed.draft);
+    if (warning) {
+      const book = p.ctx.books.find((b) => b.id === parsed.draft.bookId);
+      const values = Object.fromEntries(Object.entries(body).map(([k, v]) => [k, String(v ?? "")])) as RegisterValues;
+      return c.html(
+        <Layout title="Registrar" person={p.ctx.person} active="registrar">
+          <PageHeader title="Registrar" />
+          <div class="card">
+            <RegisterForm ctx={p.ctx} book={book} categories={await formCategories(c, p.ctx, book)} today={p.today}
+              action={`/movimientos${back ? `?volver=${encodeURIComponent(back)}` : ""}`} values={values} warning={warning} />
+          </div>
+        </Layout>,
+        409,
+      );
+    }
     await c.get("app").repos.tx.insert(parsed.draft, p.ctx.person.id);
     const msg = `Guardado: ${formatMoney(parsed.draft.amount, parsed.draft.currency)}`;
     return c.redirect(withFlash(back || href("/movimientos", { libro: parsed.draft.bookId, mes: parsed.draft.date.slice(0, 7) }), "ok", msg));
@@ -213,7 +229,7 @@ export function registerRoutes() {
     const back = href("/", { libro: account.book_id });
     if (real === null) return c.redirect(withFlash(back, "err", "Escribe el saldo real, por ejemplo 85.000"));
     const res = await adjustBalance(c.get("app").repos, p.ctx, account, real, p.today, "web");
-    return c.redirect(withFlash(back, "ok", res.id === null ? `${account.name} ya cuadraba` : `${account.name} ajustada a ${formatMoney(real, account.currency)}`));
+    return c.redirect(withFlash(back, "ok", res.opening ? `Saldo inicial de ${account.name}: ${formatMoney(real, account.currency)}` : res.id === null ? `${account.name} ya cuadraba` : `${account.name} ajustada a ${formatMoney(real, account.currency)}`));
   });
 
   return r;

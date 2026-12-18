@@ -109,7 +109,10 @@ export interface TxFilter {
 export interface TxTotals {
   count: number;
   income: number;
+  /** gastos + neto negativo de los ajustes ("sin registrar") */
   expense: number;
+  /** neto positivo de los ajustes: "Ajuste a favor", no es ingreso (LIB-5) */
+  adjustIn: number;
 }
 
 export interface TransactionRepo {

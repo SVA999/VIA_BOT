@@ -110,6 +110,23 @@ export interface Draft {
   source: TxSource;
   /** Deuda o préstamo nuevo que se crea al guardar (p. ej. "presté 100000 a Pedro" la primera vez). */
   newAccount?: { name: string; kind: "debt" | "receivable"; side: "from" | "to" } | null;
+  /** Aviso de saldo insuficiente ya mostrado (LIB-7): con él, "Guardar igual" guarda sin volver a preguntar */
+  warning?: string | null;
+}
+
+/** Cuentas de plata que avisan si quedan en negativo (LIB-7). Tarjetas, deudas y préstamos no. */
+export const CASH_KINDS: AccountKind[] = ["cash", "bank", "wallet", "savings", "other"];
+
+/**
+ * Saldo con el que quedaría la cuenta de origen si se guarda el borrador, solo si queda en negativo (LIB-7).
+ * `balance` es el saldo actual de esa cuenta.
+ */
+export function negativeAfter(d: Pick<Draft, "type" | "amount" | "accountId" | "currency">, account: Pick<Account, "id" | "kind" | "currency"> | undefined, balance: number): number | null {
+  if (!account || account.id !== d.accountId || account.currency !== d.currency) return null;
+  if (d.type !== "expense" && d.type !== "transfer") return null;
+  if (!CASH_KINDS.includes(account.kind)) return null;
+  const after = balance - d.amount;
+  return after < 0 ? after : null;
 }
 
 /** Todo lo que una persona puede usar al registrar: sus libros y lo que hay en ellos. */

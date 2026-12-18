@@ -121,6 +121,8 @@ export interface RegisterFormProps {
   submitLabel?: string;
   values?: RegisterValues;
   errors?: Record<string, string>;
+  /** aviso de saldo insuficiente (LIB-7): se muestra arriba del botón, que pasa a "Guardar igual" */
+  warning?: string;
   /** prefijo de ids para poder tener dos formularios en la misma página (hoja + página) */
   idPrefix?: string;
 }
@@ -148,7 +150,7 @@ const AccountOptions: FC<{ ctx: PersonContext; filter: (a: Account) => boolean; 
   </>
 );
 
-export const RegisterForm: FC<RegisterFormProps> = ({ ctx, book, categories, today, action, submitLabel = "Guardar", values = {}, errors = {}, idPrefix = "f" }) => {
+export const RegisterForm: FC<RegisterFormProps> = ({ ctx, book, categories, today, action, submitLabel = "Guardar", values = {}, errors = {}, warning, idPrefix = "f" }) => {
   const id = (name: string) => `${idPrefix}-${name}`;
   const type = values.type ?? "expense";
   const defaultAccount = String(ctx.accounts.find((a) => a.book_id === book?.id && a.is_default && isSpendable(a))?.id ?? "");
@@ -242,8 +244,15 @@ export const RegisterForm: FC<RegisterFormProps> = ({ ctx, book, categories, tod
         </div>
       </div>
 
+      {warning ? (
+        <div class="notice notice--warn" role="alert">
+          <Icon name="triangle-alert" />
+          <p><strong>Saldo insuficiente.</strong> {warning}. Si de verdad salió esa plata, guárdalo igual y luego ajusta el saldo.</p>
+          <input type="hidden" name="force" value="1" />
+        </div>
+      ) : null}
       <button type="submit" class="btn btn-action btn-block" data-loading="Guardando…">
-        <Icon name="check" /> {submitLabel}
+        <Icon name="check" /> {warning ? "Guardar igual" : submitLabel}
       </button>
     </form>
   );

@@ -20,8 +20,10 @@ export interface PersonTotal {
 export interface Flows {
   income: number;
   expense: number;
-  /** ajustes de saldo negativos: plata que salió y no se registró */
+  /** neto negativo de los ajustes del periodo: plata que salió y no se registró (LIB-5) */
   untracked: number;
+  /** neto positivo de los ajustes del periodo: "Ajuste a favor". No es ingreso ni entra en "Quedan" (LIB-5) */
+  adjustIn: number;
   /** abonos a deudas (préstamos, moto…): salida real de plata */
   debtPayments: number;
   /** pagos de tarjetas de crédito (los gastos ya se contaron al comprar) */
@@ -45,16 +47,15 @@ const MONEY_KINDS = new Set(["cash", "bank", "wallet", "savings", "credit", "oth
 
 /** Clasifica cada movimiento y suma los flujos de plata. */
 export function computeFlows(txs: Transaction[], accounts: Account[], currency: string): Flows {
-  const f: Flows = { income: 0, expense: 0, untracked: 0, debtPayments: 0, cardPayments: 0, lent: 0, repaid: 0, borrowed: 0, balance: 0 };
+  const f: Flows = { income: 0, expense: 0, untracked: 0, adjustIn: 0, debtPayments: 0, cardPayments: 0, lent: 0, repaid: 0, borrowed: 0, balance: 0 };
   const kindOf = (id: number | null) => accounts.find((a) => a.id === id)?.kind;
+  let netAdjust = 0;
   for (const t of txs) {
     if (t.currency !== currency || t.deleted_at) continue;
     if (t.type === "expense") f.expense += t.amount;
     else if (t.type === "income") f.income += t.amount;
-    else if (t.type === "adjust") {
-      if (t.amount < 0) f.untracked += -t.amount;
-      else f.income += t.amount;
-    } else if (t.type === "transfer") {
+    else if (t.type === "adjust") netAdjust += t.amount; // se netean al final (LIB-5)
+    else if (t.type === "transfer") {
       const from = kindOf(t.account_id);
       const to = kindOf(t.to_account_id);
       const fromMoney = from !== undefined && MONEY_KINDS.has(from);
@@ -66,6 +67,8 @@ export function computeFlows(txs: Transaction[], accounts: Account[], currency: 
       else if (from === "debt" && toMoney) f.borrowed += t.amount;
     }
   }
+  if (netAdjust < 0) f.untracked = -netAdjust;
+  else f.adjustIn = netAdjust;
   f.balance = f.income + f.repaid - f.expense - f.untracked - f.debtPayments - f.lent;
   return f;
 }
@@ -182,7 +185,7 @@ export interface YearReport {
   topMonth: number | null;
 }
 
-const FLOW_KEYS: Array<keyof Flows> = ["income", "expense", "untracked", "debtPayments", "cardPayments", "lent", "repaid", "borrowed", "balance"];
+const FLOW_KEYS: Array<keyof Flows> = ["income", "expense", "untracked", "adjustIn", "debtPayments", "cardPayments", "lent", "repaid", "borrowed", "balance"];
 
 export function yearReport(
   txs: Transaction[],

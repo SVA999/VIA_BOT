@@ -34,10 +34,11 @@ export async function reconcile(deps: BotDeps, chatId: number, ctx: PersonContex
   const account = findByName(accounts, nameWords) ?? (nameWords ? undefined : accounts.find((a) => a.is_default));
   if (amount === null || !account) {
     const names = ctx.accounts.filter((a) => a.book_id === book?.id).map((a) => a.name).join(", ");
-    return void deps.tg.send(chatId, `Escribe la cuenta y cuánto tienes de verdad:\n<code>/saldo nequi 85000</code>\nCuentas: ${esc(names)}`);
+    return void await deps.tg.send(chatId, `Escribe la cuenta y cuánto tienes de verdad:\n<code>/saldo nequi 85000</code>\nCuentas: ${esc(names)}`);
   }
   const r = await adjustBalance(deps.app.repos, ctx, account, amount, deps.app.clock.today(), "command");
-  if (r.id === null) return void deps.tg.send(chatId, `✅ ${esc(account.name)} cuadra perfecto: ${formatMoney(amount, account.currency)}`);
+  if (r.opening) return void await deps.tg.send(chatId, `✅ Saldo inicial de ${esc(account.name)}: <b>${formatMoney(amount, account.currency)}</b>\n<i>Como la cuenta no tenía movimientos, no cuenta como ingreso.</i>`);
+  if (r.id === null) return void await deps.tg.send(chatId, `✅ ${esc(account.name)} cuadra perfecto: ${formatMoney(amount, account.currency)}`);
   await deps.tg.send(
     chatId,
     `⚖️ <b>Ajusté ${esc(account.name)}</b>\nEl bot decía ${formatMoney(r.current, account.currency)}, tienes ${formatMoney(amount, account.currency)}.\n` +
@@ -80,14 +81,14 @@ export async function createDebtCommand(deps: BotDeps, chatId: number, ctx: Pers
   }
   const name = nameWords.join(" ").trim();
   if (!name || original === null || !book) {
-    return void deps.tg.send(
+    return void await deps.tg.send(
       chatId,
       "Escribe así:\n<code>/deuda Moto 6000000</code>\nSi ya abonaste parte: <code>/deuda Moto 6000000 debo 4500000 cuota 250000</code>\n" +
         "Agrega <code>casa</code> o <code>personal</code> para elegir dónde va.",
     );
   }
   const r = await createDebt(deps.app.repos, { book, name, kind: "debt", principal: original, pending, installment });
-  if ("error" in r) return void deps.tg.send(chatId, r.error);
+  if ("error" in r) return void await deps.tg.send(chatId, r.error);
   const remaining = pending ?? original;
   const paid = original - remaining;
   await deps.tg.send(
@@ -103,16 +104,16 @@ export async function createDebtCommand(deps: BotDeps, chatId: number, ctx: Pers
 
 /** /invitar Mamá casa (solo admin) */
 export async function inviteCommand(deps: BotDeps, chatId: number, ctx: PersonContext, args: string[]) {
-  if (!ctx.person.is_admin) return void deps.tg.send(chatId, "Solo el administrador puede invitar.");
+  if (!ctx.person.is_admin) return void await deps.tg.send(chatId, "Solo el administrador puede invitar.");
   const toHousehold = args.some((a) => ["casa", "hogar"].includes(norm(a)));
   const name = args.filter((a) => !["casa", "hogar"].includes(norm(a))).join(" ").trim();
-  if (!name) return void deps.tg.send(chatId, "Escribe así: <code>/invitar Mamá casa</code> (casa = la agrego al hogar)");
+  if (!name) return void await deps.tg.send(chatId, "Escribe así: <code>/invitar Mamá casa</code> (casa = la agrego al hogar)");
 
   const households = await deps.app.repos.households.list();
   const myHousehold = ctx.books.find((b) => b.kind === "household")?.household_id;
   const householdId = toHousehold ? (households.find((h) => h.id === myHousehold) ?? households[0])?.id ?? null : null;
   const r = await invitePerson(deps.app.repos, name, { householdId });
-  if (r.alreadyConnected) return void deps.tg.send(chatId, `${esc(r.person.name)} ya está conectado(a).`);
+  if (r.alreadyConnected) return void await deps.tg.send(chatId, `${esc(r.person.name)} ya está conectado(a).`);
   const note = !toHousehold ? "" : r.household ? `\nLa agregué al hogar <b>${esc(r.household.name)}</b>.` : "\n⚠️ Todavía no hay hogar: créalo en el /panel.";
   const me = await deps.tg.call<{ username: string }>("getMe", {});
   const link = `https://t.me/${me?.username ?? "TU_BOT"}?start=${r.code}`;
@@ -124,12 +125,12 @@ export async function reminderCommand(deps: BotDeps, chatId: number, ctx: Person
   const a = norm(arg ?? "");
   if (a === "no" || a === "off" || a === "apagar") {
     await deps.app.repos.people.update(ctx.person.id, { reminder_enabled: 0 });
-    return void deps.tg.send(chatId, "🔕 Listo, no te enviaré recordatorios. Actívalos con <code>/recordatorio 20</code>");
+    return void await deps.tg.send(chatId, "🔕 Listo, no te enviaré recordatorios. Actívalos con <code>/recordatorio 20</code>");
   }
   const hour = Number(a.replace(/[^0-9]/g, ""));
   if (a && /\d/.test(a) && hour >= 0 && hour <= 23) {
     await deps.app.repos.people.update(ctx.person.id, { reminder_enabled: 1, reminder_hour: hour });
-    return void deps.tg.send(chatId, `⏰ Te recordaré todos los días a las <b>${hour}:00</b>.`);
+    return void await deps.tg.send(chatId, `⏰ Te recordaré todos los días a las <b>${hour}:00</b>.`);
   }
   await deps.tg.send(
     chatId,
@@ -146,7 +147,7 @@ export async function sendPanelLink(deps: BotDeps, chatId: number, ctx: PersonCo
   const host = new URL(deps.origin).hostname;
   if (host === "localhost" || host === "127.0.0.1") {
     // Telegram no acepta botones hacia el PC local: se manda el enlace para copiarlo en el navegador del PC.
-    return void deps.tg.send(chatId, `🔐 Modo local: abre este enlace en el navegador de tu PC (sirve una vez, 15 minutos):\n<code>${esc(url)}</code>`);
+    return void await deps.tg.send(chatId, `🔐 Modo local: abre este enlace en el navegador de tu PC (sirve una vez, 15 minutos):\n<code>${esc(url)}</code>`);
   }
   await deps.tg.send(chatId, "🔐 Toca el botón para abrir el panel.\n<i>El enlace sirve una sola vez y vence en 15 minutos.</i>", [
     [{ text: "📊 Abrir panel", url }],

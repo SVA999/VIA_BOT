@@ -128,9 +128,20 @@ out = await say("papa", "45000 mercado");
 show("Papá: 45000 mercado (sin decir la cuenta)", out);
 check(texts(out)[0].includes("¿De qué cuenta salió") && Boolean(button(out, "Nequi")), "sin cuenta: pregunta con botones");
 out = await tap("papa", button(out, "Efectivo").callback_data);
-show("Toca 💳 Efectivo", out);
-check(texts(out)[0].includes("Efectivo") && texts(out)[0].includes("Guardado"), "un toque en la cuenta lo guarda");
+show("Toca 💳 Efectivo (está en $0)", out);
+check(texts(out)[0].includes("Saldo insuficiente") && texts(out)[0].includes("Efectivo quedaría en") && Boolean(button(out, "Guardar igual")),
+  "saldo insuficiente: avisa y no guarda solo [LIB-7]");
+out = await tap("papa", button(out, "Guardar igual").callback_data);
+show("Toca ✅ Guardar igual", out);
+check(texts(out)[0].includes("Efectivo") && texts(out)[0].includes("Guardado"), "«Guardar igual» lo guarda [LIB-7]");
 const mercadoUndo = button(out, "Deshacer").callback_data;
+
+// Saldos con los que arranca la Casa: Nequi no tiene movimientos → es su saldo inicial, no un ingreso
+out = await say("papa", "/saldo nequi 3000000");
+show("/saldo nequi 3000000 (cuenta sin movimientos)", out);
+check(texts(out)[0].includes("Saldo inicial de Nequi") && !out.some((m) => buttons(m).length), "ajustar una cuenta sin movimientos fija su saldo inicial [LIB-6]");
+out = await say("papa", "/saldo efectivo 500000");
+check(texts(out)[0].includes("Ajusté"), "ajustar una cuenta con movimientos crea un ajuste [LIB-4]");
 
 out = await say("papa", "38500 gasolina nequi");
 show("Papá: 38500 gasolina nequi", out);
@@ -210,9 +221,10 @@ out = await say("papa", "/personal 15000 almuerzo");
 show("Papá: /personal 15000 almuerzo", out);
 check(texts(out)[0].includes("Personal"), "registro en el libro personal");
 
+await say("andres", "/saldo efectivo 1000000"); // saldo inicial de su efectivo personal [LIB-6]
 out = await say("andres", "12mil almuerzo");
 show("Andrés (solo personal): 12mil almuerzo", out);
-check(texts(out)[0].includes("Personal Andrés"), "lo de Andrés queda en su libro personal");
+check(texts(out)[0].includes("Personal Andrés") && texts(out)[0].includes("Guardado"), "lo de Andrés queda en su libro personal");
 
 /* ── Deudas y préstamos ── */
 out = await say("andres", "/deuda Moto 6000000 debo 4500000 cuota 250000");
@@ -296,6 +308,12 @@ r = await web(papaCookie, "/movimientos", { type: "expense", amount: "65.000", d
 check(r.status === 302 && decodeURIComponent(r.location).includes("Guardado"), "registrar: guarda un gasto desde el panel");
 r = await web(papaCookie, "/movimientos", { type: "expense", amount: "65.000", category_expense: "", account_id: casaEfectivo, occurred_on: "2026-12-17" });
 check(r.status === 422 && r.body.includes("Elige una categoría") && r.body.includes('aria-invalid="true"'), "registrar: error junto al campo [UI-20]");
+const huge = { type: "expense", amount: "90.000.000", description: "Prueba saldo", category_expense: catServicios, account_id: casaEfectivo, occurred_on: "2026-12-17" };
+r = await web(papaCookie, "/movimientos", huge);
+check(r.status === 409 && r.body.includes("Saldo insuficiente") && r.body.includes("Guardar igual") && r.body.includes('name="force"'),
+  "panel: avisa saldo insuficiente sin guardar [LIB-7]");
+r = await web(papaCookie, "/movimientos", { ...huge, force: "1" });
+check(r.status === 302 && decodeURIComponent(r.location).includes("Guardado"), "panel: «Guardar igual» lo guarda [LIB-7]");
 r = await web(papaCookie, "/movimientos", { type: "transfer", amount: "10.000", from_account_id: casaEfectivo, to_account_id: casaEfectivo, occurred_on: "2026-12-17" });
 check(r.status === 422 && r.body.includes("La cuenta de destino debe ser distinta"), "registrar: «Hacia» no puede ser la misma cuenta [UI-6]");
 

@@ -115,7 +115,7 @@ export function homeRoutes() {
         <MonthNav path="/" book={book} monthKey={key} today={today} />
         <Kpis s={s} prev={prev} />
 
-        {s.debtPayments || s.lent || s.repaid || s.borrowed || s.cardPayments || s.untracked ? (
+        {s.debtPayments || s.lent || s.repaid || s.borrowed || s.cardPayments || s.untracked || s.adjustIn ? (
           <div class="card flows" aria-label="Otros movimientos del mes">
             {s.debtPayments ? <span><Icon name="landmark" class="icon-sm" /> Abonos a deudas: {formatMoney(s.debtPayments, cur)}</span> : null}
             {s.cardPayments ? <span><Icon name="credit-card" class="icon-sm" /> Pagos de tarjeta: {formatMoney(s.cardPayments, cur)}</span> : null}
@@ -123,6 +123,7 @@ export function homeRoutes() {
             {s.repaid ? <span><Icon name="arrow-down-left" class="icon-sm" /> Te devolvieron: {formatMoney(s.repaid, cur)}</span> : null}
             {s.borrowed ? <span><Icon name="banknote" class="icon-sm" /> Te prestaron: {formatMoney(s.borrowed, cur)}</span> : null}
             {s.untracked ? <span><Icon name="scale" class="icon-sm" /> Sin registrar: {formatMoney(s.untracked, cur)}</span> : null}
+            {s.adjustIn ? <span><Icon name="scale" class="icon-sm" /> Ajuste a favor: {formatMoney(s.adjustIn, cur)}</span> : null}
           </div>
         ) : null}
 

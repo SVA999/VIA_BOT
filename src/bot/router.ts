@@ -21,7 +21,7 @@ export async function handleUpdate(deps: BotDeps, update: TgUpdate): Promise<voi
   if (msg.text?.startsWith("/start")) return handleStart(deps, msg, msg.text.split(/\s+/)[1] ?? "");
 
   const person = await repos.people.byTelegram(msg.from.id);
-  if (!person) return void deps.tg.send(msg.chat.id, NOT_REGISTERED);
+  if (!person) return void await deps.tg.send(msg.chat.id, NOT_REGISTERED);
   if (person.telegram_chat_id !== msg.chat.id) await repos.people.update(person.id, { telegram_chat_id: msg.chat.id });
 
   const ctx = await loadContext(repos, person);
@@ -43,25 +43,25 @@ async function handleStart(deps: BotDeps, msg: TgMessage, code: string) {
   const r = await startChat(deps.app.repos, { telegramId: msg.from!.id, chatId, firstName: msg.from!.first_name }, code, deps.setupCode);
   switch (r.kind) {
     case "existing":
-      return void deps.tg.send(chatId, `¡Hola, ${esc(r.person.name)}! 👋\n\n${HELP_TEXT}`);
+      return void await deps.tg.send(chatId, `¡Hola, ${esc(r.person.name)}! 👋\n\n${HELP_TEXT}`);
     case "admin-created":
-      return void deps.tg.send(
+      return void await deps.tg.send(
         chatId,
         `🎉 Listo, <b>${esc(r.person.name)}</b>: eres el administrador de VIA.\n\n` +
           "Siguiente paso: abre /panel para crear el hogar, agregar a las personas y sus cuentas.\n" +
           "O invita desde aquí: <code>/invitar Mamá casa</code>",
       );
     case "admin-exists":
-      return void deps.tg.send(chatId, "Ya hay un administrador. Pídele una invitación.");
+      return void await deps.tg.send(chatId, "Ya hay un administrador. Pídele una invitación.");
     case "joined":
-      return void deps.tg.send(
+      return void await deps.tg.send(
         chatId,
         `🎉 ¡Bienvenido(a) a VIA, <b>${esc(r.person.name)}</b>!\n` +
           `Todos los días a las ${r.person.reminder_hour}:00 te recordaré registrar tus gastos.\n\n${HELP_TEXT}`,
       );
     case "invalid-invite":
-      return void deps.tg.send(chatId, "Ese enlace ya se usó o venció. Pide uno nuevo al administrador.");
+      return void await deps.tg.send(chatId, "Ese enlace ya se usó o venció. Pide uno nuevo al administrador.");
     default:
-      return void deps.tg.send(chatId, NOT_REGISTERED);
+      return void await deps.tg.send(chatId, NOT_REGISTERED);
   }
 }

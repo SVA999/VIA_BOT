@@ -6,7 +6,7 @@ import { parseDateWords } from "../domain/dates";
 import { esc, norm } from "../domain/text";
 import type { Draft, PersonContext } from "../domain/types";
 import type { AiInput } from "../domain/parsing/ai-schema";
-import { interpret, interpretWithAi, persistDraft } from "../services/record";
+import { balanceWarning, interpret, interpretWithAi, persistDraft } from "../services/record";
 import { debtStatus } from "../services/debts";
 import type { TgMessage } from "../infra/telegram";
 import { cardText, pendingKeyboard, savedKeyboard, type TargetKind } from "./cards";
@@ -61,11 +61,15 @@ async function runAi(deps: BotDeps, chatId: number, ctx: PersonContext, input: A
 }
 
 export async function handleEntry(deps: BotDeps, chatId: number, ctx: PersonContext, text: string, opts: EntryOpts) {
-  if (!ctx.books.length) return void deps.tg.send(chatId, "Todavía no tienes dónde guardar gastos. Habla con el administrador.");
+  if (!ctx.books.length) return void await deps.tg.send(chatId, "Todavía no tienes dónde guardar gastos. Habla con el administrador.");
   const r = interpret(ctx, text, deps.app.clock.today(), opts);
 
-  if (r.kind === "error") return void deps.tg.send(chatId, `🤔 ${r.message}`);
-  if (r.kind === "save") return saveAndShow(deps, chatId, ctx, r.draft);
+  if (r.kind === "error") return void await deps.tg.send(chatId, `🤔 ${r.message}`);
+  if (r.kind === "save") {
+    // Saldo insuficiente (LIB-7): no se guarda solo, se pide confirmar
+    const warning = await balanceWarning(deps.app.repos, ctx, r.draft);
+    return warning ? sendPending(deps, chatId, ctx, { ...r.draft, warning }) : saveAndShow(deps, chatId, ctx, r.draft);
+  }
   if (r.aiCouldHelp && deps.app.ai.provider && (await runAi(deps, chatId, ctx, { text }, opts))) return;
   if (r.kind === "confirm") return sendPending(deps, chatId, ctx, r.draft);
 
@@ -79,7 +83,7 @@ export async function handleMedia(deps: BotDeps, msg: TgMessage, ctx: PersonCont
   const { tg } = deps;
   const chatId = msg.chat.id;
   if (!deps.app.ai.provider) {
-    return void tg.send(chatId, "📸 Para leer fotos necesito la IA activada. Por ahora escribe el gasto, por ejemplo: <code>45000 mercado efectivo</code>");
+    return void await tg.send(chatId, "📸 Para leer fotos necesito la IA activada. Por ahora escribe el gasto, por ejemplo: <code>45000 mercado efectivo</code>");
   }
   let fileId: string | undefined;
   let isPdf = false;
@@ -89,15 +93,15 @@ export async function handleMedia(deps: BotDeps, msg: TgMessage, ctx: PersonCont
   } else if (msg.document) {
     const mime = msg.document.mime_type ?? "";
     if (mime === "application/pdf") isPdf = true;
-    else if (!mime.startsWith("image/")) return void tg.send(chatId, "Solo puedo leer fotos o PDF de recibos.");
-    if ((msg.document.file_size ?? 0) > 4_500_000) return void tg.send(chatId, "El archivo es muy pesado. Manda una foto más liviana.");
+    else if (!mime.startsWith("image/")) return void await tg.send(chatId, "Solo puedo leer fotos o PDF de recibos.");
+    if ((msg.document.file_size ?? 0) > 4_500_000) return void await tg.send(chatId, "El archivo es muy pesado. Manda una foto más liviana.");
     fileId = msg.document.file_id;
   }
   if (!fileId) return;
 
   await tg.send(chatId, "📸 Leyendo el recibo…");
   const file = await tg.download(fileId);
-  if (!file) return void tg.send(chatId, "No pude descargar la imagen. Intenta otra vez.");
+  if (!file) return void await tg.send(chatId, "No pude descargar la imagen. Intenta otra vez.");
   const base64 = Buffer.from(file.bytes).toString("base64");
   const ext = file.path.split(".").pop()?.toLowerCase();
   const mediaType = ext === "png" ? "image/png" : ext === "webp" ? "image/webp" : "image/jpeg";

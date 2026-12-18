@@ -143,6 +143,7 @@ export function movementRoutes() {
           <div class="total-pill"><span>Ingresos</span><strong class="amount--pos">{formatMoney(totals.income, book.currency)}</strong></div>
           <div class="total-pill"><span>Gastos</span><strong class="amount--neg">{formatMoney(totals.expense, book.currency)}</strong></div>
           <div class="total-pill"><span>Neto</span><strong>{formatMoney(totals.income - totals.expense, book.currency)}</strong></div>
+          {totals.adjustIn ? <div class="total-pill"><span>Ajuste a favor</span><strong>{formatMoney(totals.adjustIn, book.currency)}</strong></div> : null}
           <div class="total-pill"><span>Movimientos</span><strong>{totals.count}</strong></div>
         </div>
 

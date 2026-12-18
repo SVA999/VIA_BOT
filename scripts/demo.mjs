@@ -51,6 +51,9 @@ for (const who of ["Papá", "Mamá"]) {
   await say(who === "Papá" ? PAPA : MAMA, `/start ${code}`);
 }
 
+// Saldo inicial del efectivo de la casa (cuenta sin movimientos → saldo inicial, LIB-6)
+await say(PAPA, "/saldo efectivo 1500000");
+
 // Movimientos de los últimos 3 meses (fechas dd/mm que entiende el bot)
 const today = new Date();
 const dayStr = (d) => `${d.getDate()}/${d.getMonth() + 1}`;

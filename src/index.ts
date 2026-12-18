@@ -48,8 +48,10 @@ app.post("/telegram", async (c) => {
     const chatId = update.message?.chat.id ?? update.callback_query?.message?.chat.id;
     if (chatId) await deps.tg.send(chatId, "😓 Algo falló. Intenta otra vez en un momento.");
   });
-  // En pruebas locales se espera el resultado; en producción se responde rápido a Telegram.
-  if (c.env.TELEGRAM_DRY_RUN === "1") await work;
+  // En el PC (simulación o bot:local) se espera el resultado: en `wrangler dev` el trabajo en segundo plano
+  // no siempre termina y las respuestas se perdían sin error. En producción se responde rápido a Telegram.
+  const local = ["127.0.0.1", "localhost", "[::1]"].includes(new URL(c.req.url).hostname);
+  if (c.env.TELEGRAM_DRY_RUN === "1" || local) await work;
   else c.executionCtx.waitUntil(work);
   return c.text("ok");
 });

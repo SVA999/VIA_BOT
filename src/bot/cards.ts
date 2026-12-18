@@ -65,6 +65,7 @@ export function cardText(d: Draft, ctx: PersonContext, today: string, status: Ca
     else if (missing === "to") lines.push("👉 ¿A qué cuenta va la plata?");
     else if (missing === "cat") lines.push("👉 ¿Qué categoría es?");
     else if (isSmallAmount(d)) lines.push(`⚠️ ¿Seguro que son ${formatMoney(d.amount)}? ¿O eran ${formatMoney(d.amount * 1000)}?`);
+    else if (d.warning) lines.push(`⚠️ <b>Saldo insuficiente</b>: ${esc(d.warning)}`);
   }
   if (extra) lines.push(extra);
 
@@ -115,7 +116,7 @@ export function pendingKeyboard(id: string, d: Draft, ctx: PersonContext, ranked
     rows.push([{ text: `✅ Eran ${formatMoney(d.amount * 1000)}`, callback_data: `${p}:x1000` }]);
     rows.push([{ text: `Guardar ${formatMoney(d.amount)}`, callback_data: `${p}:save` }]);
   } else {
-    rows.push([{ text: "✅ Guardar", callback_data: `${p}:save` }]);
+    rows.push([{ text: d.warning ? "✅ Guardar igual" : "✅ Guardar", callback_data: `${p}:save` }]);
   }
   rows.push([{ text: "❌ Cancelar", callback_data: `${p}:cancel` }, { text: "✏️ Más opciones", callback_data: `${p}:more` }]);
   return rows;

@@ -20,13 +20,13 @@ export async function handleCommand(deps: BotDeps, chatId: number, ctx: PersonCo
   switch (cmd) {
     case "ayuda":
     case "help":
-      return void tg.send(chatId, HELP_TEXT);
+      return void await tg.send(chatId, HELP_TEXT);
 
     case "hoy":
     case "semana":
     case "mes": {
       const book = bookFromWord(ctx, args[0]) ?? defaultBook(ctx);
-      if (!book) return void tg.send(chatId, "No tienes libros todavía. Habla con el administrador.");
+      if (!book) return void await tg.send(chatId, "No tienes libros todavía. Habla con el administrador.");
       const period: Period = cmd === "hoy" ? "d" : cmd === "semana" ? "w" : "m";
       return void send(await periodReport(repos, ctx, book, period, 0, today));
     }
@@ -61,7 +61,7 @@ export async function handleCommand(deps: BotDeps, chatId: number, ctx: PersonCo
       const target = findByName(ctx.people, who);
       if (!target || !more.length) {
         const names = ctx.people.filter((p) => p.id !== ctx.person.id).map((p) => p.name).join(", ");
-        return void tg.send(chatId, `Escribe así: <code>/por mamá 20000 droguería</code>\nPersonas de tu hogar: ${esc(names || "ninguna")}`);
+        return void await tg.send(chatId, `Escribe así: <code>/por mamá 20000 droguería</code>\nPersonas de tu hogar: ${esc(names || "ninguna")}`);
       }
       return handleEntry(deps, chatId, ctx, more.join(" "), { forcedPersonId: target.id });
     }
@@ -69,14 +69,14 @@ export async function handleCommand(deps: BotDeps, chatId: number, ctx: PersonCo
     case "casa":
     case "personal": {
       const book = bookFromWord(ctx, cmd);
-      if (!book) return void tg.send(chatId, cmd === "casa" ? "No perteneces a ningún hogar todavía." : "No tienes libro personal.");
+      if (!book) return void await tg.send(chatId, cmd === "casa" ? "No perteneces a ningún hogar todavía." : "No tienes libro personal.");
       if (!rest) return void send(await periodReport(repos, ctx, book, "m", 0, today));
       return handleEntry(deps, chatId, ctx, rest, { forcedBookId: book.id });
     }
 
     case "libro": {
-      if (ctx.books.length < 2) return void tg.send(chatId, `Tus registros se guardan en <b>${esc(ctx.books[0]?.name ?? "-")}</b>.`);
-      return void tg.send(
+      if (ctx.books.length < 2) return void await tg.send(chatId, `Tus registros se guardan en <b>${esc(ctx.books[0]?.name ?? "-")}</b>.`);
+      return void await tg.send(
         chatId,
         `Ahora tus gastos se guardan por defecto en <b>${esc(defaultBook(ctx)?.name ?? "-")}</b>.\n¿Dónde quieres guardarlos?`,
         [ctx.books.map((b) => ({ text: `${b.kind === "household" ? "🏠" : "👤"} ${b.name}`, callback_data: `b:${b.id}` }))],
@@ -101,9 +101,9 @@ export async function handleCommand(deps: BotDeps, chatId: number, ctx: PersonCo
       return inviteCommand(deps, chatId, ctx, args);
 
     case "cancelar":
-      return void tg.send(chatId, "Listo, cancelado.");
+      return void await tg.send(chatId, "Listo, cancelado.");
 
     default:
-      return void tg.send(chatId, `No conozco ese comando.\n\n${HELP_TEXT}`);
+      return void await tg.send(chatId, `No conozco ese comando.\n\n${HELP_TEXT}`);
   }
 }

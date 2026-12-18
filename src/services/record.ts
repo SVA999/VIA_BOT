@@ -8,7 +8,8 @@ import { quickParse } from "../domain/parsing/quick";
 import { AI_SYSTEM_PROMPT, describeContext } from "../domain/parsing/ai-prompt";
 import { itemsToDrafts } from "../domain/parsing/ai-items";
 import type { AiInput } from "../domain/parsing/ai-schema";
-import type { Account, Draft, PersonContext } from "../domain/types";
+import { formatMoney } from "../domain/money";
+import { negativeAfter, type Account, type Draft, type PersonContext } from "../domain/types";
 import { defaultBook, type AppDeps } from "./context";
 import type { Repos } from "./ports";
 
@@ -97,13 +98,25 @@ export async function persistDraft(repos: Repos, ctx: PersonContext, d: Draft): 
   return { id, draft, created };
 }
 
+/** Aviso de saldo insuficiente (LIB-7): "Efectivo quedaría en −$X", o null si no aplica. */
+export async function balanceWarning(repos: Repos, ctx: PersonContext, d: Draft): Promise<string | null> {
+  const account = ctx.accounts.find((a) => a.id === d.accountId);
+  if (!account) return null;
+  const balance = (await repos.accounts.balances(account.book_id)).find((b) => b.account.id === account.id)?.balance ?? 0;
+  const after = negativeAfter(d, account, balance);
+  return after === null ? null : `${account.name} quedaría en ${formatMoney(after, account.currency)}`;
+}
+
 /** Nombres con los que se reconoce una deuda o préstamo: nombre completo, cada palabra larga y la contraparte. */
 export function debtAliases(name: string, counterparty: string): string {
   const words = `${name} ${counterparty}`.split(/\s+/).filter((w) => w.length >= 4);
   return Array.from(new Set([name, counterparty, ...words].map((w) => w.trim().toLowerCase()).filter(Boolean))).join(",");
 }
 
-/** Ajusta el saldo de una cuenta a lo que hay de verdad (LIB-4). La diferencia queda como "no registrado". */
+/**
+ * Ajusta el saldo de una cuenta a lo que hay de verdad (LIB-4). La diferencia queda como "no registrado" o "ajuste a favor".
+ * Si la cuenta no tiene movimientos, cambia su saldo inicial: es la plata con la que arranca, no un ingreso (LIB-6).
+ */
 export async function adjustBalance(
   repos: Repos,
   ctx: PersonContext,
@@ -111,10 +124,15 @@ export async function adjustBalance(
   real: number,
   today: string,
   source: Draft["source"],
-): Promise<{ id: number | null; current: number; diff: number }> {
+): Promise<{ id: number | null; current: number; diff: number; opening: boolean }> {
   const current = (await repos.accounts.balances(account.book_id, { includeDebts: true })).find((b) => b.account.id === account.id)?.balance ?? 0;
   const diff = real - current;
-  if (diff === 0) return { id: null, current, diff };
+  if (diff === 0) return { id: null, current, diff, opening: false };
+  const { count } = await repos.tx.totals({ bookIds: [account.book_id], accountId: account.id });
+  if (count === 0) {
+    await repos.accounts.update(account.id, { opening_balance: real });
+    return { id: null, current, diff, opening: true };
+  }
   const id = await repos.tx.insert(
     {
       type: "adjust", amount: diff, currency: account.currency, description: diff < 0 ? "Gasto no registrado" : "Ajuste a favor",
@@ -122,5 +140,5 @@ export async function adjustBalance(
     },
     ctx.person.id,
   );
-  return { id, current, diff };
+  return { id, current, diff, opening: false };
 }

@@ -69,18 +69,21 @@ export class D1TransactionRepo implements TransactionRepo {
   }
 
   async totals(f: TxFilter): Promise<TxTotals> {
-    if (!f.bookIds.length) return { count: 0, income: 0, expense: 0 };
+    if (!f.bookIds.length) return { count: 0, income: 0, expense: 0, adjustIn: 0 };
     const w = where(f);
     const r = await this.db
       .prepare(
         `SELECT COUNT(*) AS count,
-           COALESCE(SUM(CASE WHEN type = 'income' THEN amount WHEN type = 'adjust' AND amount > 0 THEN amount ELSE 0 END), 0) AS income,
-           COALESCE(SUM(CASE WHEN type = 'expense' THEN amount WHEN type = 'adjust' AND amount < 0 THEN -amount ELSE 0 END), 0) AS expense
+           COALESCE(SUM(CASE WHEN type = 'income' THEN amount ELSE 0 END), 0) AS income,
+           COALESCE(SUM(CASE WHEN type = 'expense' THEN amount ELSE 0 END), 0) AS expense,
+           COALESCE(SUM(CASE WHEN type = 'adjust' THEN amount ELSE 0 END), 0) AS adjust
          FROM transactions WHERE ${w.sql}`,
       )
       .bind(...w.values)
-      .first<TxTotals>();
-    return r ?? { count: 0, income: 0, expense: 0 };
+      .first<{ count: number; income: number; expense: number; adjust: number }>();
+    if (!r) return { count: 0, income: 0, expense: 0, adjustIn: 0 };
+    // Los ajustes se netean (LIB-5): negativo = sin registrar (gasto); positivo = ajuste a favor (no es ingreso)
+    return { count: r.count, income: r.income, expense: r.expense + Math.max(0, -r.adjust), adjustIn: Math.max(0, r.adjust) };
   }
 
   async createdOn(personId: number, day: string) {

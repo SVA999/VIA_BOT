@@ -15,3 +15,10 @@
 - **LIB-2** Registrar a nombre de alguien fuera del hogar no es posible.
 - **LIB-3** Si la cuenta mencionada solo existe en otro libro de la persona, el registro va a ese libro.
 - **LIB-4** El ajuste de saldo deja la cuenta exactamente en el valor indicado.
+- **LIB-5** Los ajustes de un periodo se **netean** (por moneda): bajar a 0 y volver a subir al mismo valor da 0.
+  Neto negativo = "Sin registrar" (cuenta como gasto, como antes); neto positivo = "Ajuste a favor", en una línea aparte:
+  **nunca** cuenta como ingreso ni en "Quedan". Aplica a Resumen, Movimientos, Reportes y al chat.
+- **LIB-6** Ajustar una cuenta **sin movimientos** cambia su saldo inicial (es la plata con la que arranca), no crea un movimiento.
+- **LIB-7** Saldo insuficiente: si un gasto o movimiento deja una cuenta de plata (efectivo, banco, billetera, ahorro) en negativo,
+  se **avisa sin bloquear**. En el chat no se guarda solo: muestra "⚠️ Efectivo quedaría en −$X" con **Guardar igual** y **Cancelar**.
+  En el panel, el formulario vuelve con el aviso y un botón **Guardar igual**. Tarjetas de crédito, deudas y préstamos no avisan.

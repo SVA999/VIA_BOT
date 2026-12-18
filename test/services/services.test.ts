@@ -7,7 +7,7 @@ import { testDeps } from "../support/sqlite-d1";
 import type { AppDeps } from "../../src/services/context";
 import { loadContext, rankedCategories } from "../../src/services/context";
 import { addToHousehold, createHousehold, invitePerson, removeFromHousehold, startChat } from "../../src/services/people";
-import { adjustBalance, interpret, interpretWithAi, persistDraft } from "../../src/services/record";
+import { adjustBalance, balanceWarning, interpret, interpretWithAi, persistDraft } from "../../src/services/record";
 import { createDebt, debtTotals, lend, listDebts, moveDebt } from "../../src/services/debts";
 import { filteredMovements, yearReportFor } from "../../src/services/reports";
 import { saveCategory } from "../../src/services/categories";
@@ -100,6 +100,47 @@ describe("registrar", () => {
     expect(r.diff).toBe(8_500_000);
     const again = await adjustBalance(deps.repos, ctx, nequi, 8_500_000, TODAY, "web");
     expect(again.id).toBeNull();
+  });
+
+  it("LIB-6: ajustar una cuenta sin movimientos cambia su saldo inicial, no crea un ingreso", async () => {
+    const ctx = await ctxOf(papa);
+    const nequi = ctx.accounts.find((a) => a.name === "Nequi")!;
+    const r = await adjustBalance(deps.repos, ctx, nequi, 150_000_000, TODAY, "web");
+    expect(r.opening).toBe(true);
+    expect((await deps.repos.accounts.get(nequi.id))!.opening_balance).toBe(150_000_000);
+    const { totals } = await filteredMovements(deps.repos, { bookIds: [casaBookId] }, { page: 1, pageSize: 10 });
+    expect(totals).toMatchObject({ count: 0, income: 0, adjustIn: 0 });
+  });
+
+  it("LIB-5: bajar a 0 y volver a subir no infla gastos ni ingresos", async () => {
+    const ctx = await ctxOf(papa);
+    const nequi = ctx.accounts.find((a) => a.name === "Nequi")!;
+    const first = interpret(ctx, "45000 mercado nequi", TODAY);
+    if (first.kind !== "save" && first.kind !== "confirm") throw new Error("no se entendió");
+    await persistDraft(deps.repos, ctx, first.draft); // ya tiene movimientos: los ajustes crean registros
+    await adjustBalance(deps.repos, ctx, nequi, 0, TODAY, "web");
+    await adjustBalance(deps.repos, ctx, nequi, 150_000_000, TODAY, "web");
+    await adjustBalance(deps.repos, ctx, nequi, 0, TODAY, "web");
+    // Neto de ajustes: +45.000 (de −45.000 a 0) +1.500.000 −1.500.000 = +45.000 → ajuste a favor, nunca ingreso
+    const { totals } = await filteredMovements(deps.repos, { bookIds: [casaBookId] }, { page: 1, pageSize: 10 });
+    expect(totals).toMatchObject({ income: 0, expense: 4_500_000, adjustIn: 4_500_000 });
+    const casa = ctx.books.find((b) => b.id === casaBookId)!;
+    const report = await yearReportFor(deps.repos, ctx, casa, 2026);
+    expect(report.totals).toMatchObject({ income: 0, expense: 4_500_000, untracked: 0, adjustIn: 4_500_000 });
+    expect(report.totals.balance).toBe(-4_500_000); // "Quedan" no cuenta el ajuste a favor
+  });
+
+  it("LIB-7: un gasto que deja la cuenta en negativo avisa; las tarjetas no", async () => {
+    const ctx = await ctxOf(papa);
+    const r = interpret(ctx, "45000 mercado nequi", TODAY);
+    if (r.kind !== "save") throw new Error("debía guardarse solo");
+    expect(await balanceWarning(deps.repos, ctx, r.draft)).toBe("Nequi quedaría en -$45.000");
+    const income = interpret(ctx, "+45000 salario nequi", TODAY);
+    if (income.kind !== "save") throw new Error("debía guardarse solo");
+    expect(await balanceWarning(deps.repos, ctx, income.draft)).toBeNull();
+    const card = await deps.repos.accounts.insert({ bookId: casaBookId, name: "Tarjeta", kind: "credit", aliases: "tarjeta" });
+    const ctx2 = await ctxOf(papa);
+    expect(await balanceWarning(deps.repos, ctx2, { ...r.draft, accountId: card.id })).toBeNull();
   });
 
   it("la IA solo se usa si hay proveedor, y su consumo queda registrado", async () => {

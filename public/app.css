@@ -309,6 +309,9 @@ input[type="checkbox"] { width: 22px; min-height: 22px; height: 22px; accent-col
 .toast--error { border-left: 4px solid var(--expense); } .toast--error > .icon { color: var(--expense); }
 .toast.is-leaving { animation: toast-out 140ms var(--ease-out) both; }
 
+.notice { display: flex; align-items: flex-start; gap: var(--space-3); padding: var(--space-3) var(--space-4); border-radius: var(--radius); border: 1px solid var(--border); background: var(--surface-2); }
+.notice p { margin: 0; }
+.notice--warn { background: var(--debt-soft); border-color: var(--debt); } .notice--warn > .icon { color: var(--debt); flex: none; margin-top: 2px; }
 .empty { display: grid; justify-items: center; gap: var(--space-2); text-align: center; padding: var(--space-6) var(--space-4); color: var(--text-2); }
 .empty .icon-lg { color: var(--brand); background: var(--brand-soft); border-radius: var(--radius-full); padding: 10px; width: 48px; height: 48px; }
 .empty strong { color: var(--text); font-size: 1rem; }

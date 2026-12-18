@@ -82,6 +82,7 @@ export async function periodReport(
     lines.push(`💸 Gastos: <b>${formatMoney(s.expense, s.currency)}</b>`);
     if (s.income > 0) lines.push(`💰 Ingresos: <b>${formatMoney(s.income, s.currency)}</b>`);
     if (s.untracked > 0) lines.push(`⚠️ Sin registrar: ${formatMoney(s.untracked, s.currency)}`);
+    if (s.adjustIn > 0) lines.push(`⚖️ Ajuste a favor: ${formatMoney(s.adjustIn, s.currency)}`);
     if (s.debtPayments > 0) lines.push(`🏦 Abonos a deudas: ${formatMoney(s.debtPayments, s.currency)}`);
     if (s.cardPayments > 0) lines.push(`💳 Pagos de tarjeta: ${formatMoney(s.cardPayments, s.currency)}`);
     if (s.lent > 0) lines.push(`🤝 Prestaste: ${formatMoney(s.lent, s.currency)}`);
