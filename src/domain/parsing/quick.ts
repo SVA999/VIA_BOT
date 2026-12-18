@@ -66,15 +66,13 @@ export function quickParse(
 
   if (!tokens.length) return fail("vacío", false);
 
-  // "+45000" -> ingreso ; "-45000" -> gasto
+  // "+45000" -> ingreso ; "-45000" -> gasto, en cualquier posición (CHAT-9)
   let type: TxType = "expense";
-  if (tokens[0].startsWith("+")) {
-    type = "income";
-    tokens[0] = tokens[0].slice(1);
-    original[0] = original[0].slice(1);
-  } else if (tokens[0].startsWith("-")) {
-    tokens[0] = tokens[0].slice(1);
-    original[0] = original[0].slice(1);
+  const signed = tokens.findIndex((t) => /^[+-]\d/.test(t));
+  if (signed >= 0) {
+    if (tokens[signed].startsWith("+")) type = "income";
+    tokens[signed] = tokens[signed].slice(1);
+    original[signed] = original[signed].slice(1);
   }
   tokens.forEach((t, i) => {
     if (t === "/" || t === "") used.add(i);

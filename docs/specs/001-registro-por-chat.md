@@ -24,3 +24,5 @@ Registrar gastos, ingresos y movimientos escribiéndole al bot como se le escrib
 - **CHAT-6** Monto pequeño sin "mil" no se guarda solo.
 - **CHAT-7** Un desconocido recibe "bot privado"; una invitación no se reutiliza.
 - **CHAT-8** El recordatorio no se repite el mismo día.
+- **CHAT-9** El signo del monto vale en cualquier posición: `2/12 +1750000 salario nequi` y `salario +1750000 nequi` son ingresos;
+  `-45000` es gasto. Un `+` o `-` que no va pegado a un número no cambia el tipo.

@@ -179,6 +179,16 @@ describe("lector rápido", () => {
     expect(r.autoSave).toBe(true);
   });
 
+  it.each([
+    ["2/12 +1500000 salario nequi", "income", "2026-12-02"],
+    ["salario +1500000 nequi", "income", TODAY],
+    ["ayer -45000 mercado efectivo", "expense", "2026-12-16"],
+    ["45000 mercado efectivo + propina", "expense", TODAY],
+  ])("CHAT-9: el signo vale en cualquier posición: %s", (text, type, date) => {
+    const r = quickParse(text, ctxPapa, TODAY);
+    expect(r.draft).toMatchObject({ type, date });
+  });
+
   it("movimiento entre cuentas con 'de X a Y'", () => {
     const r = quickParse("100000 de nu a nequi", ctxPapa, TODAY);
     expect(r.draft?.type).toBe("transfer");
