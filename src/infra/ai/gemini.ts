@@ -50,29 +50,52 @@ function normalize(raw: unknown): AiParsed | null {
   return parsed.success ? parsed.data : null;
 }
 
+/** Modelos en orden de preferencia (CHAT-10): primero el pequeño y barato; el siguiente solo si el anterior está saturado. */
+export const GEMINI_MODELS = ["gemini-flash-lite-latest", "gemini-flash-latest"];
+const TIMEOUT_MS = 20_000;
+
+/** 429 (cuota), 5xx (saturado) o tiempo agotado: vale la pena probar con otro modelo. */
+function retryable(status: number) {
+  return status === 429 || status >= 500;
+}
+
 export async function geminiExtract(cfg: { apiKey: string; model?: string }, system: string, prompt: string, input: AiInput): Promise<ProviderResult> {
-  const model = cfg.model || "gemini-flash-latest";
+  const models = [...new Set([cfg.model, ...GEMINI_MODELS].filter((m): m is string => Boolean(m)))];
   const parts: Array<Record<string, unknown>> = [];
   if (input.image) parts.push({ inlineData: { mimeType: input.image.mediaType, data: input.image.base64 } });
   if (input.pdfBase64) parts.push({ inlineData: { mimeType: "application/pdf", data: input.pdfBase64 } });
   parts.push({ text: prompt });
-
-  const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`, {
-    method: "POST",
-    headers: { "content-type": "application/json", "x-goog-api-key": cfg.apiKey },
-    body: JSON.stringify({
-      systemInstruction: { parts: [{ text: system }] },
-      contents: [{ role: "user", parts }],
-      generationConfig: {
-        responseMimeType: "application/json",
-        responseSchema: RESPONSE_SCHEMA,
-        temperature: 0.1,
-      },
-    }),
+  const body = JSON.stringify({
+    systemInstruction: { parts: [{ text: system }] },
+    contents: [{ role: "user", parts }],
+    generationConfig: { responseMimeType: "application/json", responseSchema: RESPONSE_SCHEMA, temperature: 0.1 },
   });
-  if (!res.ok) {
-    throw new Error(`Gemini respondió ${res.status}: ${(await res.text()).slice(0, 300)}`);
+
+  let lastError = "";
+  for (const model of models) {
+    let res: Response;
+    try {
+      res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`, {
+        method: "POST",
+        headers: { "content-type": "application/json", "x-goog-api-key": cfg.apiKey },
+        body,
+        signal: AbortSignal.timeout(TIMEOUT_MS),
+      });
+    } catch (err) {
+      lastError = `${model}: ${err instanceof Error && err.name === "TimeoutError" ? "sin respuesta en 20 s" : String(err)}`;
+      continue; // tiempo agotado o red caída: siguiente modelo
+    }
+    if (!res.ok) {
+      lastError = `${model} respondió ${res.status}: ${(await res.text()).slice(0, 200)}`;
+      if (retryable(res.status)) continue;
+      break; // 400/403 (clave o solicitud inválida): otro modelo no lo arregla
+    }
+    return readResponse(res, model);
   }
+  throw new Error(`Gemini no respondió. ${lastError}`);
+}
+
+async function readResponse(res: Response, model: string): Promise<ProviderResult> {
   const json = (await res.json()) as {
     candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>;
     usageMetadata?: { promptTokenCount?: number; candidatesTokenCount?: number; thoughtsTokenCount?: number };

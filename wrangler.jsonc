@@ -28,7 +28,7 @@
     // "anthropic", "gemini" o "" (automático: usa la que tenga clave, primero Claude)
     "AI_PROVIDER": "",
     "AI_MODEL": "claude-haiku-5-5",
-    "GEMINI_MODEL": "gemini-flash-latest"
+    "GEMINI_MODEL": ""
   },
   // Secretos (no van aquí): TELEGRAM_BOT_TOKEN, TELEGRAM_WEBHOOK_SECRET,
   // ADMIN_SETUP_CODE, ANTHROPIC_API_KEY y/o GEMINI_API_KEY. Ver README.
@@ -50,7 +50,7 @@
         "TIMEZONE_OFFSET_HOURS": "-5",
         "AI_PROVIDER": "",
         "AI_MODEL": "claude-haiku-5-5",
-        "GEMINI_MODEL": "gemini-flash-latest"
+        "GEMINI_MODEL": ""
       }
     }
   }

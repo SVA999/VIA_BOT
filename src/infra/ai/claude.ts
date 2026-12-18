@@ -9,7 +9,7 @@ export async function claudeExtract(
   prompt: string,
   input: AiInput,
 ): Promise<ProviderResult> {
-  const client = new Anthropic({ apiKey: cfg.apiKey, maxRetries: 1, timeout: 25_000 });
+  const client = new Anthropic({ apiKey: cfg.apiKey, maxRetries: 1, timeout: 20_000 }); // CHAT-10
   const model = cfg.model || "claude-haiku-5-5";
   const content: Anthropic.ContentBlockParam[] = [];
   if (input.image) {
