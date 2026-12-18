@@ -1,0 +1,51 @@
+# CI de VIA (POR-4): tipos, pruebas (incluye arquitectura y secretos) y la simulación completa de una familia.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Instalar dependencias
+        run: npm ci
+
+      - name: Tipos (TypeScript estricto)
+        run: npm run typecheck
+
+      - name: Pruebas (dominio, servicios con SQLite, arquitectura, secretos)
+        run: npm test
+
+      - name: Sprite de íconos actualizado
+        run: |
+          npm run icons
+          git diff --exit-code public/icons.svg
+
+      - name: Simulación completa (chat + panel, sin Telegram ni IA)
+        run: |
+          npm run db:migrate:sim
+          npm run dev:sim > wrangler.log 2>&1 &
+          for i in $(seq 1 60); do curl -sf http://127.0.0.1:8788/health && break; sleep 1; done
+          npm run simulate
+
+      - name: Log del servidor (si algo falló)
+        if: failure()
+        run: cat wrangler.log || true
