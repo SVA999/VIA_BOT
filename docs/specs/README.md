@@ -16,6 +16,7 @@ Los criterios de aceptación tienen un identificador (`UI-3`) que se cita en pru
 | [009](009-paginacion.md) | Paginación en todas las listas | Implementada | 2 |
 | [010](010-arquitectura.md) | Refactor por capas (sin cambiar comportamiento) | Implementada | 2 |
 | [011](011-portafolio-y-calidad.md) | Nombre VIA, CI, licencia, demo y README de portafolio | Implementada | 2 |
+| [012](012-movimientos-programados.md) | Movimientos programados: ingresos, suscripciones, cuotas y bonos | Propuesta | 3 |
 
 ## Plantilla
 

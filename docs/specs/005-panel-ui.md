@@ -94,6 +94,10 @@ Rediseño visual y de interacción de todas las páginas del panel. No cambia re
 - **UI-24** CSS y JS como archivos estáticos (`public/`), sin CDN externos; JS < 10 KB sin dependencias; todo funciona sin JS.
 - **UI-25** CSP sin `unsafe-inline` (ni scripts ni estilos en línea).
 - **UI-26** Lighthouse móvil: Accesibilidad ≥ 95, Buenas prácticas ≥ 95, Rendimiento ≥ 90 (se documenta el resultado en el README).
+- **UI-27** *(propuesta, iteración 3)* El Resumen muestra, junto a "Quedan", el indicador **"Tienen en total"**: la suma de los saldos de
+  las cuentas de plata del libro (efectivo, bancos, billeteras, ahorro, bonos), incluido el saldo inicial. No resta deudas ni préstamos
+  (tienen su sección). Con varias monedas, muestra la moneda del libro y avisa "+ cuentas en USD". Responde a "¿cuánta plata tenemos?",
+  que "Quedan" (solo el mes) no responde.
 
 ## Decisiones tomadas
 - Paleta: blancos, grises y verdes oscuros (UI-15), definida por el dueño del producto el 2026-12-18.
