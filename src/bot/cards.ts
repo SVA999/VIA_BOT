@@ -1,25 +1,18 @@
-import { isSpendable, type Draft, type PersonContext } from "../types";
-import type { Keyboard } from "../telegram";
-import { formatMoney } from "../util/money";
-import { relativeDay } from "../util/dates";
-import { esc } from "../util/text";
+/** Tarjetas de movimientos en el chat y sus botones. */
+import { isSpendable, type Category, type Draft, type PersonContext } from "../domain/types";
+import { isSmallAmount, missingField } from "../domain/drafts";
+import { formatMoney } from "../domain/money";
+import { relativeDay } from "../domain/dates";
+import { esc } from "../domain/text";
+import type { Keyboard } from "../infra/telegram";
+
+export { isSmallAmount, missingField };
 
 export type TargetKind = "d" | "t"; // d = borrador (sin guardar), t = movimiento guardado
 export type CardStatus = "pending" | "saved" | "deleted" | "cancelled";
 
-/** Lo primero que falta para poder guardar: la cuenta, el destino o la categoría. */
-export type Missing = "acc" | "to" | "cat" | null;
-
-export function missingField(d: Draft): Missing {
-  if (!d.accountId && d.newAccount?.side !== "from") return "acc";
-  if (d.type === "transfer") return d.toAccountId || d.newAccount?.side === "to" ? null : "to";
-  if (d.type === "expense" || d.type === "income") return d.categoryId ? null : "cat";
-  return null;
-}
-
-export function isSmallAmount(d: Draft): boolean {
-  return d.currency === "COP" && d.amount < 1000 * 100;
-}
+/** Botones de categoría que caben de una vez (CAT-3); el resto en "Ver todas". */
+export const QUICK_CATEGORIES = 8;
 
 function accountQuestion(d: Draft): string {
   if (d.type === "income") return "👉 ¿A qué cuenta entró la plata?";
@@ -99,25 +92,26 @@ function accountButtons(prefix: string, d: Draft, ctx: PersonContext, exclude?: 
     .map((a) => ({ text: `💳 ${a.name}${a.currency !== "COP" ? ` (${a.currency})` : ""}`, callback_data: `${prefix}:${a.id}` }));
 }
 
-function categoryButtons(prefix: string, d: Draft, ctx: PersonContext) {
-  const wanted = d.type === "income" ? "income" : "expense";
-  return ctx.categories
-    .filter((c) => c.book_id === d.bookId && c.kind === wanted)
-    .map((c) => ({ text: `${c.emoji} ${c.name}`.trim(), callback_data: `${prefix}:${c.id}` }));
+/** Botones de categorías (ya ordenadas por uso). */
+export function categoryButtons(prefix: string, cats: Category[]) {
+  return cats.map((c) => ({ text: `${c.emoji} ${c.name}`.trim(), callback_data: `${prefix}:${c.id}` }));
 }
 
 /**
  * Teclado de un borrador: muestra solo lo que falta, para que con un toque quede guardado.
+ * `rankedCats`: categorías del tipo del borrador ordenadas por uso (se muestran las primeras 8 + "Ver todas").
  * Las demás correcciones están en "✏️ Más opciones".
  */
-export function pendingKeyboard(id: string, d: Draft, ctx: PersonContext): Keyboard {
+export function pendingKeyboard(id: string, d: Draft, ctx: PersonContext, rankedCats: Category[] = []): Keyboard {
   const p = `d:${id}`;
   const missing = missingField(d);
   const rows: Keyboard = [];
   if (missing === "acc") rows.push(...grid(accountButtons(`${p}:qa`, d, ctx), 2));
   else if (missing === "to") rows.push(...grid(accountButtons(`${p}:qt`, d, ctx, d.accountId), 2));
-  else if (missing === "cat") rows.push(...grid(categoryButtons(`${p}:qc`, d, ctx), 2));
-  else if (isSmallAmount(d)) {
+  else if (missing === "cat") {
+    rows.push(...grid(categoryButtons(`${p}:qc`, rankedCats.slice(0, QUICK_CATEGORIES)), 2));
+    if (rankedCats.length > QUICK_CATEGORIES) rows.push([{ text: "📋 Ver todas", callback_data: `${p}:allcat` }]);
+  } else if (isSmallAmount(d)) {
     rows.push([{ text: `✅ Eran ${formatMoney(d.amount * 1000)}`, callback_data: `${p}:x1000` }]);
     rows.push([{ text: `Guardar ${formatMoney(d.amount)}`, callback_data: `${p}:save` }]);
   } else {

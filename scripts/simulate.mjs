@@ -104,8 +104,8 @@ check(Boolean(andresCookie), "el enlace de /panel abre sesión");
 
 let r = await web(andresCookie, "/admin/hogares", { name: "Casa" });
 check(r.status === 302, "crea el hogar Casa desde el panel");
-r = await web(andresCookie, "/admin");
-const casaAdminBook = r.body.match(/href="\/admin\/libros\/(\d+)"[^>]*>Cuentas y categorías/)?.[1];
+r = await web(andresCookie, "/admin/hogares");
+const casaAdminBook = r.body.match(/href="\/admin\/libros\/(\d+)">Cuentas/)?.[1];
 r = await web(andresCookie, `/admin/libros/${casaAdminBook}/cuentas`, { name: "Nequi", kind: "wallet", currency: "COP", opening_balance: "0", aliases: "nequi,neki" });
 check(r.status === 302, "la Casa tiene dos cuentas: Efectivo y Nequi");
 
@@ -134,7 +134,7 @@ const mercadoUndo = button(out, "Deshacer").callback_data;
 
 out = await say("papa", "38500 gasolina nequi");
 show("Papá: 38500 gasolina nequi", out);
-check(texts(out)[0].includes("Transporte") && texts(out)[0].includes("Nequi") && texts(out)[0].includes("Guardado"), "con la cuenta en el mensaje se guarda directo");
+check(texts(out)[0].includes("Vehículo") && texts(out)[0].includes("Nequi") && texts(out)[0].includes("Guardado"), "con la cuenta en el mensaje se guarda directo [CHAT-1]");
 
 out = await say("papa", "mamá 20000 droguería efectivo");
 show("Papá registra un gasto de Mamá", out);
@@ -155,11 +155,17 @@ out = await tap("papa", x1000.callback_data);
 show("Toca ✅ Eran $50.000", out);
 check(texts(out)[0].includes("$50.000") && texts(out)[0].includes("Guardado"), "un toque corrige y guarda");
 
-out = await say("papa", "30000 regalo tía efectivo");
-show("Papá: 30000 regalo tía efectivo (categoría desconocida, sin IA)", out);
+out = await say("papa", "30000 tamales tía efectivo");
+show("Papá: 30000 tamales tía efectivo (categoría desconocida, sin IA)", out);
 check(texts(out)[0].includes("¿Qué categoría es?"), "pregunta la categoría");
+const quickCats = out.flatMap(buttons).filter((b) => b.callback_data?.includes(":qc:"));
+const catIndex = (name) => quickCats.findIndex((b) => b.text.includes(name));
+// Mercado ya se usó en la casa; Antojos no (y alfabéticamente iría antes): el uso manda
+check(quickCats.length === 8 && catIndex("Mercado") >= 0 && catIndex("Mercado") < catIndex("Antojos") && Boolean(button(out, "Ver todas")),
+  "máximo 8 categorías, las más usadas primero, y «Ver todas» [CAT-3]");
+out = await tap("papa", button(out, "Ver todas").callback_data);
 out = await tap("papa", button(out, "Otros").callback_data);
-show("Toca 📦 Otros", out);
+show("Ver todas → 📦 Otros", out);
 check(texts(out)[0].includes("Otros") && texts(out)[0].includes("Guardado"), "un toque en la categoría lo guarda");
 
 out = await say("papa", "100000 de nequi a efectivo");
@@ -230,7 +236,17 @@ check(texts(out)[0].includes("Te pagaron") && texts(out)[0].includes("$60.000"),
 
 out = await say("andres", "/deudas");
 show("/deudas", out);
-check(texts(out)[0].includes("Moto") && texts(out)[0].includes("Pedro") && Boolean(button(out, "Abonar cuota")), "resumen de deudas con botón de cuota");
+check(texts(out)[0].includes("Moto") && !texts(out)[0].includes("Pedro") && Boolean(button(out, "Abonar cuota")), "/deudas solo muestra deudas, con botón de cuota [DEU-5]");
+out = await say("andres", "/prestamos");
+show("/prestamos", out);
+check(texts(out)[0].includes("Pedro") && texts(out)[0].includes("$60.000") && !texts(out)[0].includes("Moto"), "/prestamos muestra lo que te deben [PRE-4]");
+out = await say("andres", "/anio");
+show("/anio", out);
+check(texts(out)[0].includes("2026") && Boolean(button(out, "Ver reporte completo")), "/anio con enlace al reporte completo [REP-9]");
+out = await say("papa", "/ultimos");
+check(Boolean(button(out, "Ver más")), "/ultimos paginado con «Ver más» [PAG-1]");
+out = await tap("papa", button(out, "Ver más").callback_data);
+check(texts(out)[0].includes("página 2"), "«Ver más» muestra la página 2");
 
 out = await say("andres", "/por mamá 10000 pan");
 show("Andrés intenta registrar por Mamá (no está en el hogar)", out);
@@ -248,68 +264,144 @@ r = await fetch(`${BASE}/__dev/reminders?at=2026-12-18T01:30:00Z`, { method: "PO
 await outbox();
 check(r.sent === 0, "no repite el recordatorio el mismo día");
 
-// Panel web
+
+/* ═══════════════ Panel web (spec 005, 007, 008, 009, 003/004, 006) ═══════════════ */
+const pick = (body, re) => body.match(re)?.[1];
 const papaCookie = await login("papa");
-r = await web(papaCookie, "/");
-check(r.status === 200 && r.body.includes("En qué se fue la plata") && r.body.includes("Mercado"), "panel: resumen de Papá");
-check(!r.body.includes("Personal Andrés"), "panel: Papá no ve el libro personal de Andrés");
-r = await web(papaCookie, "/movimientos");
-check(r.status === 200 && r.body.includes("droguería"), "panel: lista de movimientos");
-const casaId = (await web(papaCookie, "/")).body.match(/href="\/\?libro=(\d+)[^"]*">🏠 /)?.[1];
-const mamaId = r.body.match(/<option value="(\d+)"[^>]*>Mamá<\/option>/)?.[1];
-const casaAccount = r.body.match(/name="account_id" required=""><option value="">[^<]*<\/option><optgroup label="Cuentas"><option value="(\d+)"/)?.[1];
-r = await web(papaCookie, "/movimientos", { book_id: casaId, type: "expense", amount: "65.000", description: "Gas", category_id: "", account_id: casaAccount, occurred_on: "2026-12-17", person_id: mamaId });
-check(r.status === 302 && decodeURIComponent(r.location).includes("agregado"), "panel: agregar movimiento");
-r = await web(papaCookie, `/export.csv?libro=${casaId}&mes=2026-12`);
-check(r.body.includes('"Fecha";"Tipo"') && r.body.includes('"Mercado"') && r.body.includes('"Gas"'), "panel: exportar CSV");
-r = await web(papaCookie, "/admin");
-check(r.status === 403, "panel: Papá no entra a Administrar");
-r = await web(andresCookie, "/admin");
-check(r.status === 200 && r.body.includes("Personas") && r.body.includes("Uso de IA"), "panel: admin ve Administrar");
-const andresBook = r.body.match(/href="\/admin\/libros\/(\d+)">👤 Andrés/)?.[1];
-r = await web(andresCookie, `/admin/libros/${andresBook}/cuentas`, { name: "Nu", kind: "bank", currency: "COP", opening_balance: "250.000", aliases: "nu,nubank" });
-check(r.status === 302, "admin: agregar cuenta Nu con saldo inicial");
-// Panel: deudas y resumen editable
-r = await web(andresCookie, "/deudas");
-check(r.status === 200 && r.body.includes("Moto") && r.body.includes("29% pagado") && r.body.includes("Pedro"), "panel: página de deudas con avance");
-const motoId = r.body.match(/action="\/deudas\/(\d+)\/mover"/)?.[1];
-const andresMoney = r.body.match(/<select name="account_id" required=""><option value="">— Elige la cuenta —<\/option><option value="(\d+)">Efectivo/)?.[1];
-r = await web(andresCookie, `/deudas/${motoId}/mover`, { action: "abono", amount: "250.000", account_id: andresMoney, occurred_on: "2026-12-17" });
-check(r.status === 302 && decodeURIComponent(r.location).includes("Abono Moto"), "panel: abonar desde la página de deudas");
-r = await web(andresCookie, "/deudas");
-check(r.body.includes("$4.000.000"), "panel: la deuda baja con el abono ($4.000.000)");
-r = await web(andresCookie, "/deudas/nueva", { book_id: andresBook, name: "Celular", counterparty: "Claro", kind: "debt", principal: "1.200.000", pending: "", installment: "100.000" });
-check(r.status === 302 && decodeURIComponent(r.location).includes("Celular"), "panel: registrar deuda nueva");
-r = await web(andresCookie, "/deudas/nueva", { book_id: andresBook, name: "Mal", principal: "100", pending: "500" });
-check(decodeURIComponent(r.location).includes("⚠️"), "panel: rechaza lo que debes mayor al monto original");
-r = await web(andresCookie, "/prestamos/nuevo", { counterparty: "Laura", amount: "170.000", account_id: andresMoney, occurred_on: "2026-12-17" });
-check(r.status === 302 && decodeURIComponent(r.location).includes("Laura"), "panel: registrar préstamo dado");
-r = await web(andresCookie, "/prestamos/nuevo", { counterparty: "Laura", amount: "170.000", account_id: andresMoney, occurred_on: "2099-01-01" });
-check(decodeURIComponent(r.location).includes("⚠️"), "panel: rechaza fechas futuras");
+
+// Estáticos y estructura
+r = await fetch(`${BASE}/app.css`);
+check(r.status === 200 && (r.headers.get("content-type") ?? "").includes("css"), "estáticos: app.css se sirve como archivo [UI-24]");
+r = await fetch(`${BASE}/icons.svg`);
+check(r.status === 200 && (await r.text()).includes('<symbol id="menu"'), "estáticos: sprite de íconos Lucide [UI-17]");
 
 r = await web(papaCookie, "/");
-check(r.body.includes("Registrar gasto, ingreso o movimiento") && r.body.includes("/cuentas/") && r.body.includes("Editar"), "panel: resumen editable (registrar, ajustar, editar)");
-const efectivoCasa = r.body.match(/action="\/cuentas\/(\d+)\/ajustar"/)?.[1];
-r = await web(papaCookie, `/cuentas/${efectivoCasa}/ajustar`, { real: "1.000.000" });
-check(r.status === 302 && decodeURIComponent(r.location).includes("ajustada"), "panel: ajustar saldo de una cuenta");
+check(r.status === 200 && r.body.includes("En qué se fue la plata") && r.body.includes("Mercado"), "panel: resumen de Papá");
+check(!r.body.includes("Personal Andrés"), "panel: Papá no ve el libro personal de Andrés [LIB-1]");
+check(r.body.includes('href="#nav"') && r.body.includes('aria-controls="nav"') && r.body.includes("Abrir menú"), "panel: menú hamburguesa accesible y sin JS [UI-1, UI-3]");
+check(r.body.includes('class="fab"') && r.body.includes('id="register-sheet"'), "panel: botón flotante Registrar con hoja [UI-4, UI-5]");
+check(r.body.includes("Saltar al contenido") && r.body.includes('lang="es"'), "panel: enlace para saltar al contenido [UI-18]");
+check(!/style="/.test(r.body) && !/<script>[^<]/.test(r.body) && !/\son(click|submit)=/.test(r.body), "panel: sin estilos ni scripts en línea [UI-25]");
+check(!/[\u{1F300}-\u{1FAFF}]/u.test(r.body.replace(/<option[^>]*>[^<]*<\/option>/g, "").replace(/class="emoji"[^>]*>[^<]*/g, "").replace(/class="tx-icon"><span aria-hidden="true">[^<]*/g, "")),
+  "panel: sin emojis fuera de las categorías [UI-17]");
+check(r.body.includes('<progress class="bar'), "panel: barras con <progress> accesible [UI-21]");
+
+// Registrar (UI-6) con validación por campo (UI-20)
+r = await web(papaCookie, "/registrar");
+check(r.body.includes('name="type" value="transfer"') && r.body.includes('data-show="transfer"') && r.body.includes("data-to"), "registrar: selector de tipo y campos por tipo [UI-6]");
+const catServicios = pick(r.body, /<option value="(\d+)">💡 Servicios/);
+const casaEfectivo = pick(r.body, /<optgroup label="Casa"><option value="(\d+)"/);
+const mamaId = pick(r.body, /<option value="(\d+)">Mamá<\/option>/);
+r = await web(papaCookie, "/movimientos", { type: "expense", amount: "65.000", description: "Gas", category_expense: catServicios, account_id: casaEfectivo, person_id: mamaId, occurred_on: "2026-12-17" });
+check(r.status === 302 && decodeURIComponent(r.location).includes("Guardado"), "registrar: guarda un gasto desde el panel");
+r = await web(papaCookie, "/movimientos", { type: "expense", amount: "65.000", category_expense: "", account_id: casaEfectivo, occurred_on: "2026-12-17" });
+check(r.status === 422 && r.body.includes("Elige una categoría") && r.body.includes('aria-invalid="true"'), "registrar: error junto al campo [UI-20]");
+r = await web(papaCookie, "/movimientos", { type: "transfer", amount: "10.000", from_account_id: casaEfectivo, to_account_id: casaEfectivo, occurred_on: "2026-12-17" });
+check(r.status === 422 && r.body.includes("La cuenta de destino debe ser distinta"), "registrar: «Hacia» no puede ser la misma cuenta [UI-6]");
+
+// Movimientos (spec 007)
+const casaId = pick((await web(andresCookie, "/admin/cuentas")).body, /\/admin\/libros\/(\d+)"(?:(?!\/admin\/libros\/)[\s\S])*?<span>Casa<\/span>/);
+r = await web(papaCookie, `/movimientos?libro=${casaId}&anio=2026&mes=12`);
+check(r.status === 200 && r.body.includes("droguería") && r.body.includes('aria-current="page">Dic'), "movimientos: pestañas de mes con el actual elegido [MOV-1]");
+check(r.body.includes("tab--empty") && r.body.includes(">Año</a>"), "movimientos: meses sin datos atenuados y «Año completo» [MOV-1]");
+r = await web(papaCookie, `/movimientos?libro=${casaId}&anio=2026&mes=todo&q=droguer`);
+check(r.body.includes("droguería") && r.body.includes("Movimientos</span><strong>1</strong>") && r.body.includes('class="badge">1'), "movimientos: filtro por texto con contador [MOV-3]");
+r = await web(papaCookie, `/movimientos?libro=${casaId}&anio=2026&mes=todo&tipo=income`);
+check(r.body.includes("Salario") && !r.body.includes("droguería"), "movimientos: filtro por tipo [MOV-3]");
+r = await web(papaCookie, `/movimientos?libro=${casaId}&anio=2026&mes=todo&min=60.000&orden=monto`);
+check(r.status === 200 && r.body.includes("Gas") && !r.body.includes("droguería"), "movimientos: filtro por monto mínimo y orden [MOV-3, MOV-4]");
+r = await web(papaCookie, `/movimientos?libro=${casaId}&cat=999999`);
+check(decodeURIComponent(r.body).includes("Se ignoró un filtro no válido"), "movimientos: filtro inválido se ignora y se avisa [MOV-9]");
+r = await web(papaCookie, `/movimientos?libro=${casaId}&anio=2026&mes=todo&pagina=999`);
+check(r.status === 200 && r.body.includes("Página 1 de 1") === false, "movimientos: página fuera de rango se corrige [PAG-3]");
+r = await web(papaCookie, `/export.csv?libro=${casaId}&anio=2026&mes=todo`);
+check(r.body.includes('"Fecha";"Tipo"') && r.body.includes('"Mercado"') && r.body.includes('"Gas"'), "movimientos: exportar CSV de todo el resultado [MOV-8]");
+
+// Editar y borrar con confirmación (UI-12)
+const txId = pick((await web(papaCookie, `/movimientos?libro=${casaId}&anio=2026&mes=todo&q=Gas`)).body, /href="\/movimientos\/(\d+)"/);
+r = await web(papaCookie, `/movimientos/${txId}`);
+check(r.status === 200 && r.body.includes("Editar movimiento") && r.body.includes("data-confirm"), "editar: formulario con borrar confirmado");
+r = await web(papaCookie, `/movimientos/${txId}/borrar`, { confirmed: "" });
+check(r.status === 200 && r.body.includes("¿Borrar este movimiento?"), "borrar: sin JS pide confirmación en otra página [UI-12]");
+r = await web(papaCookie, `/movimientos/${txId}/borrar`, { confirmed: "1" });
+check(r.status === 302 && decodeURIComponent(r.location).includes("borrado"), "borrar: con confirmación se borra");
+
+// Reportes (spec 008)
+r = await web(papaCookie, `/reportes?libro=${casaId}&anio=2026`);
+check(r.status === 200 && r.body.includes("Mes a mes") && r.body.includes("Ingresos y gastos por mes") && r.body.includes("Categorías mes a mes"), "reportes: año mes a mes, gráfico y matriz [REP-2, REP-3, REP-5]");
+check(r.body.includes("Por cuenta") && r.body.includes("Por persona") && r.body.includes("Mes anterior"), "reportes: por cuenta, por persona y comparación [REP-6, REP-7]");
+r = await web(papaCookie, `/reportes.csv?libro=${casaId}&anio=2026`);
+check(r.body.includes('"Mes";"Ingresos"') && r.body.includes('"diciembre"'), "reportes: exportar CSV del año [REP-8]");
+
+// Deudas y préstamos separados (specs 003/004)
+r = await web(andresCookie, "/deudas");
+check(r.status === 200 && r.body.includes("Moto") && r.body.includes("29% pagado") && !/<h2 id="debt-\d+">Pedro</.test(r.body), "deudas: página propia con avance, sin préstamos [DEU-1, DEU-2]");
+const motoId = pick(r.body, /action="\/deudas\/(\d+)\/mover"/);
+const andresMoney = pick(r.body, /name="account_id" required=""><option value="">Elige la cuenta<\/option><option value="(\d+)">Efectivo/);
+r = await web(andresCookie, `/deudas/${motoId}/mover`, { action: "abono", amount: "250.000", account_id: andresMoney, occurred_on: "2026-12-17" });
+check(r.status === 302 && decodeURIComponent(r.location).includes("Abono Moto"), "deudas: abonar desde el panel [DEU-3]");
+r = await web(andresCookie, "/deudas");
+check(r.body.includes("$4.000.000"), "deudas: baja con el abono ($4.000.000)");
+r = await web(andresCookie, "/prestamos");
+check(r.status === 200 && r.body.includes("Pedro") && r.body.includes("$60.000") && !/<h2 id="debt-\d+">Moto</.test(r.body), "préstamos: página propia [PRE-1, PRE-2]");
+const andresBook = pick((await web(andresCookie, "/admin/cuentas")).body, /\/admin\/libros\/(\d+)"(?:(?!\/admin\/libros\/)[\s\S])*?<span>Personal de Andrés<\/span>/);
+r = await web(andresCookie, "/deudas/nueva", { book_id: andresBook, name: "Celular", counterparty: "Operador", kind: "debt", principal: "1.200.000", pending: "", installment: "100.000" });
+check(r.status === 302 && decodeURIComponent(r.location).includes("Celular"), "deudas: registrar una nueva");
+r = await web(andresCookie, "/deudas/nueva", { book_id: andresBook, name: "Mal", principal: "100", pending: "500" });
+check(decodeURIComponent(r.location).includes("err="), "deudas: rechaza lo que debes mayor al original");
+r = await web(andresCookie, "/prestamos/nuevo", { counterparty: "Laura", amount: "170.000", account_id: andresMoney, occurred_on: "2026-12-17" });
+check(r.status === 302 && decodeURIComponent(r.location).includes("Laura"), "préstamos: registrar uno dado");
+r = await web(andresCookie, "/prestamos/nuevo", { counterparty: "Laura", amount: "170.000", account_id: andresMoney, occurred_on: "2099-01-01" });
+check(decodeURIComponent(r.location).includes("err="), "préstamos: rechaza fechas futuras");
 r = await web(papaCookie, `/deudas/${motoId}/mover`, { action: "abono", amount: "1000", account_id: andresMoney, occurred_on: "2026-12-17" });
-check(decodeURIComponent(r.location ?? "").includes("⚠️"), "panel: Papá no puede tocar las deudas personales de Andrés");
+check(decodeURIComponent(r.location ?? "").includes("err="), "deudas: Papá no puede tocar las de Andrés [DEU-6]");
+
+// Ajustar saldo (LIB-4)
+r = await web(papaCookie, `/cuentas/${casaEfectivo}/ajustar`, { real: "1.000.000" });
+check(r.status === 302 && decodeURIComponent(r.location).includes("ajustada"), "saldos: ajustar al valor real [LIB-4]");
+
+// Administrar
+r = await web(papaCookie, "/admin");
+check(r.status === 403, "administrar: Papá no entra");
+r = await web(andresCookie, "/admin");
+check(r.status === 200 && r.body.includes("Personas") && r.body.includes("Uso de IA"), "administrar: personas y uso de IA");
+r = await web(andresCookie, `/admin/libros/${andresBook}/cuentas`, { name: "Nu", kind: "bank", currency: "COP", opening_balance: "250.000", aliases: "nu,nubank" });
+check(r.status === 302, "administrar: agregar cuenta con saldo inicial");
+r = await web(andresCookie, "/admin/categorias");
+check(r.status === 200 && r.body.includes("Mercado") && !r.body.includes("Orden"), "categorías: globales y sin campo «Orden» [CAT-2]");
+r = await web(andresCookie, "/admin/categorias", { name: "Plaza", kind: "expense", emoji: "", aliases: "mercado" });
+check(decodeURIComponent(r.location).includes("ya activa la categoría"), "categorías: palabra clave repetida se rechaza [CAT-4]");
+const plantas = { name: "Plantas de prueba", kind: "expense", emoji: "🌱", aliases: "vivero" };
+r = await web(andresCookie, "/admin/categorias", plantas);
+check(decodeURIComponent(r.location).includes("guardada"), "categorías: crear una nueva [CAT-1]");
+// Archivarla: deja de aparecer al registrar (y el reinicio de pruebas la borra)
+let plantasId;
+for (let page = 1; page <= 3 && !plantasId; page++) {
+  const list = (await web(andresCookie, `/admin/categorias?pagina=${page}`)).body;
+  plantasId = list.match(/action="\/admin\/categorias\/(\d+)"(?:(?!action=)[\s\S])*?value="Plantas de prueba"/)?.[1];
+}
+r = await web(andresCookie, `/admin/categorias/${plantasId}`, plantas); // sin "active" = archivar
+r = await web(andresCookie, "/registrar");
+check(plantasId && !r.body.includes("Plantas de prueba"), "categorías: archivada no aparece al registrar [CAT-1]");
 
 // Seguridad
 const head = await fetch(`${BASE}/`, { headers: { cookie: papaCookie } });
-check(
-  (head.headers.get("content-security-policy") ?? "").includes("default-src 'none'") &&
-    head.headers.get("x-frame-options") !== null &&
-    head.headers.get("cache-control") === "no-store" &&
-    head.headers.get("referrer-policy") === "no-referrer",
-  "seguridad: cabeceras (CSP, sin iframes, sin caché, sin referrer)",
-);
+const csp = head.headers.get("content-security-policy") ?? "";
+check(csp.includes("default-src 'none'") && csp.includes("script-src 'self'") && !csp.includes("unsafe-inline"), "seguridad: CSP estricta sin unsafe-inline [UI-25]");
+check(head.headers.get("x-frame-options") !== null && head.headers.get("cache-control") === "no-store" && head.headers.get("referrer-policy") === "no-referrer",
+  "seguridad: sin iframes, sin caché, sin referrer");
 r = await fetch(`${BASE}/login?t=<script>`, { redirect: "manual" });
 check(r.status === 401, "seguridad: enlace de acceso inválido rechazado");
+{
+  const o = await say("papa", "/panel");
+  const url = plain(o[0]?.text).match(/https?:\/\/\S+/)?.[0].replace(/^https?:\/\/[^/]+/, BASE);
+  const res = await fetch(`${url}&ir=${encodeURIComponent("//evil.example/x")}`, { redirect: "manual" });
+  check(res.status === 302 && res.headers.get("location") === "/", "seguridad: no redirige a otros sitios tras entrar");
+}
 r = await fetch(`${BASE}/admin/hogares`, { method: "POST", headers: { cookie: andresCookie, "content-type": "application/x-www-form-urlencoded", origin: "https://evil.example" }, body: "name=X", redirect: "manual" });
-check(r.status === 403, "panel: bloquea formularios desde otros sitios (CSRF)");
+check(r.status === 403, "seguridad: bloquea formularios desde otros sitios (CSRF)");
 r = await fetch(`${BASE}/telegram`, { method: "POST", headers: { "content-type": "application/json", "x-telegram-bot-api-secret-token": "mal" }, body: "{}" });
-check(r.status === 403, "webhook: rechaza peticiones sin el secreto");
+check(r.status === 403, "seguridad: webhook rechaza peticiones sin el secreto");
 
 console.log(`\n${failures === 0 ? "🎉 Todo pasó" : `⚠️ ${failures} verificaciones fallaron`}`);
 console.log('Para ver el panel con estos datos: npm run sim:login   (o "npm run sim:login -- papa")');

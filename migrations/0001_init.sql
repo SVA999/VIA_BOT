@@ -1,4 +1,4 @@
--- GD Finanzas: esquema inicial
+-- VIA: esquema inicial (consolidado hasta v1.0, ver ADR-0008)
 -- Montos en unidades menores (centavos): $45.000 COP = 4500000. Así se soportan USD/EUR con decimales.
 
 CREATE TABLE people (
@@ -62,15 +62,15 @@ CREATE TABLE accounts (
   created_at      TEXT NOT NULL DEFAULT (datetime('now'))
 );
 
+-- Categorías GLOBALES: las mismas para todos los libros (ADR-0005). Se ordenan por uso, no a mano.
 CREATE TABLE categories (
-  id      INTEGER PRIMARY KEY AUTOINCREMENT,
-  book_id INTEGER NOT NULL REFERENCES books(id),
-  name    TEXT NOT NULL,
-  kind    TEXT NOT NULL DEFAULT 'expense' CHECK (kind IN ('expense', 'income')),
-  emoji   TEXT NOT NULL DEFAULT '',
-  aliases TEXT NOT NULL DEFAULT '',
-  active  INTEGER NOT NULL DEFAULT 1,
-  sort    INTEGER NOT NULL DEFAULT 0
+  id         INTEGER PRIMARY KEY AUTOINCREMENT,
+  name       TEXT NOT NULL UNIQUE,
+  kind       TEXT NOT NULL DEFAULT 'expense' CHECK (kind IN ('expense', 'income')),
+  emoji      TEXT NOT NULL DEFAULT '',
+  aliases    TEXT NOT NULL DEFAULT '',   -- palabras clave separadas por coma
+  active     INTEGER NOT NULL DEFAULT 1,
+  created_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
 
 CREATE TABLE transactions (
@@ -93,6 +93,7 @@ CREATE TABLE transactions (
 );
 CREATE INDEX idx_tx_book_date ON transactions(book_id, occurred_on);
 CREATE INDEX idx_tx_creator ON transactions(created_by, created_at);
+CREATE INDEX idx_tx_category ON transactions(category_id, occurred_on);
 
 -- Registros pendientes de confirmar en el chat (los que vienen de IA o foto)
 CREATE TABLE drafts (
@@ -157,42 +158,26 @@ CREATE TABLE outbox (
   created_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
 
--- Plantillas de categorías que se copian al crear un libro
-CREATE TABLE category_templates (
-  book_kind TEXT NOT NULL,
-  name      TEXT NOT NULL,
-  kind      TEXT NOT NULL,
-  emoji     TEXT NOT NULL DEFAULT '',
-  aliases   TEXT NOT NULL DEFAULT '',
-  sort      INTEGER NOT NULL DEFAULT 0
-);
-
-INSERT INTO category_templates (book_kind, name, kind, emoji, aliases, sort) VALUES
-  ('household', 'Mercado',        'expense', '🛒', 'mercado,supermercado,tienda,d1,ara,exito,éxito,olimpica,carulla,verduras,fruta,carne,pan,panaderia,panadería,leche,huevos,arroz,carniceria,carnicería,fruver,plaza', 1),
-  ('household', 'Servicios',      'expense', '💡', 'luz,agua,gas,internet,celular,plan,recibo,servicios,energia,energía', 2),
-  ('household', 'Arriendo',       'expense', '🏠', 'arriendo,alquiler,administracion,administración', 3),
-  ('household', 'Transporte',     'expense', '🚌', 'bus,taxi,uber,didi,pasaje,pasajes,gasolina,transmilenio,sitp,parqueadero,peaje', 4),
-  ('household', 'Salud',          'expense', '💊', 'droga,drogueria,droguería,medicina,medicamento,cita,eps,farmacia,odontologo', 5),
-  ('household', 'Cuidado familiar', 'expense', '🧓', 'cuidado,cuidadora,asistente,enfermera,abuela,abuelo', 6),
-  ('household', 'Comida fuera',   'expense', '🍽️', 'almuerzo,restaurante,corrientazo,domicilio,pizza,hamburguesa,empanada,cafe,café', 7),
-  ('household', 'Hogar',          'expense', '🧹', 'aseo,ferreteria,ferretería,muebles,arreglo,reparacion,reparación', 8),
-  ('household', 'Deudas',         'expense', '💳', 'cuota,deuda,prestamo,préstamo,tarjeta,credito,crédito,abono', 9),
-  ('household', 'Iglesia',        'expense', '⛪', 'diezmo,diezmos,ofrenda,ofrendas,voto,votos', 10),
-  ('household', 'Otros',          'expense', '📦', 'otro,otros,varios', 99),
-  ('household', 'Salario',        'income',  '💰', 'salario,sueldo,quincena,nomina,nómina,pago', 1),
-  ('household', 'Otros ingresos', 'income',  '➕', 'ingreso,venta,regalo,bono', 2),
-
-  ('personal', 'Comida',          'expense', '🍔', 'comida,almuerzo,desayuno,cena,pizza,hamburguesa,restaurante,domicilio', 1),
-  ('personal', 'Transporte',      'expense', '🚌', 'bus,taxi,uber,didi,pasaje,pasajes,transmilenio,sitp,civica,cívica', 2),
-  ('personal', 'Moto',            'expense', '🏍️', 'moto,gasolina,parqueadero,parquadero,taller,soat,tecnomecanica', 3),
-  ('personal', 'Chuches',         'expense', '🍬', 'chuches,dulces,mecato,snack,helado,gaseosa', 4),
-  ('personal', 'Suscripciones',   'expense', '🔁', 'suscripcion,suscripción,netflix,spotify,adobe,claude,youtube', 5),
-  ('personal', 'Iglesia',         'expense', '⛪', 'diezmo,diezmos,ofrenda,ofrendas,voto,votos', 6),
-  ('personal', 'Salud',           'expense', '💊', 'droga,medicina,ortodoncia,cita,odontologo', 7),
-  ('personal', 'Salidas',         'expense', '🎉', 'salida,cine,paseo,parque', 8),
-  ('personal', 'Regalos',         'expense', '🎁', 'regalo,cumpleaños,cumpleanos', 9),
-  ('personal', 'Deudas',          'expense', '💳', 'deuda,cuota,abono', 10),
-  ('personal', 'Varios',          'expense', '📦', 'varios,otro,otros,compra,aliexpress', 99),
-  ('personal', 'Pago',            'income',  '💰', 'pago,salario,sueldo,nomina,nómina', 1),
-  ('personal', 'Venta',           'income',  '🏷️', 'venta,vendi,vendí', 2),
-  ('personal', 'Otros ingresos',  'income',  '➕', 'ingreso,regalo,bono,intereses', 3);
+-- Categorías iniciales (spec 006). Las palabras clave permiten registrar sin IA: "45000 d1" -> Mercado.
+INSERT INTO categories (name, kind, emoji, aliases) VALUES
+  ('Mercado',          'expense', '🛒', 'mercado,supermercado,tienda,d1,ara,exito,éxito,olimpica,carulla,verduras,fruta,carne,pan,panaderia,panadería,leche,huevos,arroz,carniceria,carnicería,fruver,plaza'),
+  ('Comida fuera',     'expense', '🍽️', 'almuerzo,desayuno,cena,restaurante,corrientazo,domicilio,pizza,hamburguesa,empanada,cafe,café,comida'),
+  ('Servicios',        'expense', '💡', 'luz,agua,gas,internet,celular,plan,recibo,servicios,energia,energía'),
+  ('Arriendo',         'expense', '🏠', 'arriendo,alquiler,administracion,administración'),
+  ('Transporte',       'expense', '🚌', 'bus,taxi,uber,didi,pasaje,pasajes,transmilenio,sitp,metro,civica,cívica'),
+  ('Vehículo',         'expense', '🏍️', 'moto,carro,gasolina,parqueadero,peaje,taller,soat,tecnomecanica,tecnomecánica,llantas'),
+  ('Salud',            'expense', '💊', 'droga,drogueria,droguería,medicina,medicamento,cita,eps,farmacia,odontologo,odontólogo,ortodoncia'),
+  ('Educación',        'expense', '📚', 'colegio,universidad,matricula,matrícula,curso,libros,utiles,útiles,pension,pensión'),
+  ('Hogar',            'expense', '🧹', 'aseo,ferreteria,ferretería,muebles,arreglo,reparacion,reparación,electrodomestico'),
+  ('Cuidado familiar', 'expense', '🧓', 'cuidado,cuidadora,asistente,enfermera,abuela,abuelo'),
+  ('Ropa',             'expense', '👕', 'ropa,zapatos,tenis,camisa,pantalon,pantalón'),
+  ('Suscripciones',    'expense', '🔁', 'suscripcion,suscripción,netflix,spotify,youtube,disney,adobe,icloud'),
+  ('Salidas',          'expense', '🎉', 'salida,cine,paseo,parque,bar,fiesta'),
+  ('Regalos',          'expense', '🎁', 'regalo,regalos,cumpleaños,cumpleanos,detalle'),
+  ('Antojos',          'expense', '🍬', 'antojo,dulces,mecato,snack,helado,gaseosa,chuches'),
+  ('Donaciones',       'expense', '🤲', 'donacion,donación,diezmo,diezmos,ofrenda,ofrendas,limosna'),
+  ('Mascotas',         'expense', '🐾', 'mascota,perro,gato,veterinario,concentrado'),
+  ('Otros',            'expense', '📦', 'otro,otros,varios,compra'),
+  ('Salario',          'income',  '💰', 'salario,sueldo,quincena,nomina,nómina'),
+  ('Ventas',           'income',  '🏷️', 'venta,ventas,vendi,vendí'),
+  ('Otros ingresos',   'income',  '➕', 'ingreso,bono,intereses,regalo recibido');

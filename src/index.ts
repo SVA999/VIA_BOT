@@ -1,13 +1,33 @@
+/**
+ * Punto de composición de VIA (ARQ-6): aquí, y solo aquí, se crean las implementaciones concretas
+ * (D1, Telegram, IA, reloj) y se inyectan en el bot, el panel y el cron.
+ */
 import { Hono } from "hono";
 import { HTTPException } from "hono/http-exception";
-import type { Env } from "./types";
-import { BOT_COMMANDS, Telegram, type TgUpdate } from "./telegram";
-import { handleUpdate } from "./bot/handlers";
-import { runReminders } from "./reminders";
-import { web } from "./web/app";
+import { todayLocal } from "./domain/dates";
+import { tzOffset, type Env } from "./env";
+import type { AppDeps } from "./services/context";
+import { createRepos } from "./infra/d1";
+import { createAiExtractor } from "./infra/ai";
+import { BOT_COMMANDS, Telegram, type TgUpdate } from "./infra/telegram";
+import { handleUpdate } from "./bot/router";
+import { runReminders } from "./bot/reminders";
+import type { BotDeps } from "./bot/deps";
+import { createWeb, type WebVars } from "./web/app";
 
-const app = new Hono<{ Bindings: Env }>();
+export function buildDeps(env: Env, now = () => new Date()): AppDeps {
+  return {
+    repos: createRepos(env.DB),
+    ai: createAiExtractor(env),
+    clock: { now, today: () => todayLocal(tzOffset(env), now()) },
+  };
+}
 
+function botDeps(env: Env, origin: string, app = buildDeps(env)): BotDeps {
+  return { app, tg: new Telegram(env), origin, setupCode: env.ADMIN_SETUP_CODE ?? "" };
+}
+
+/** Comparación en tiempo constante (evita adivinar el secreto por tiempos de respuesta). */
 function safeEqual(a: string, b: string): boolean {
   if (!a || !b || a.length !== b.length) return false;
   let diff = 0;
@@ -15,14 +35,15 @@ function safeEqual(a: string, b: string): boolean {
   return diff === 0;
 }
 
-/** Webhook de Telegram */
+const app = new Hono<{ Bindings: Env; Variables: WebVars }>();
+
+/** Webhook de Telegram (firmado con un secreto en la cabecera). */
 app.post("/telegram", async (c) => {
   const secret = c.req.header("x-telegram-bot-api-secret-token") ?? "";
   if (!safeEqual(secret, c.env.TELEGRAM_WEBHOOK_SECRET ?? "")) return c.text("forbidden", 403);
-
   const update = await c.req.json<TgUpdate>();
-  const deps = { env: c.env, tg: new Telegram(c.env), origin: new URL(c.req.url).origin };
-  const work = handleUpdate(update, deps).catch(async (err) => {
+  const deps = botDeps(c.env, new URL(c.req.url).origin);
+  const work = handleUpdate(deps, update).catch(async (err) => {
     console.error("Error procesando update:", err);
     const chatId = update.message?.chat.id ?? update.callback_query?.message?.chat.id;
     if (chatId) await deps.tg.send(chatId, "😓 Algo falló. Intenta otra vez en un momento.");
@@ -79,11 +100,11 @@ app.get("/__dev/outbox", async (c) => {
   return c.json((rows.results ?? []).map((r) => ({ method: r.method, ...JSON.parse(r.payload) })));
 });
 
-/** Borra todos los datos para empezar de cero (simulación). */
+/** Borra los datos de la simulación. Conserva las categorías globales activas; borra las archivadas (las crean las pruebas). */
 app.post("/__dev/reset", async (c) => {
   const tables = [
     "transactions", "drafts", "chat_state", "invites", "login_tokens", "sessions", "reminder_log", "ai_usage", "outbox",
-    "household_members", "categories", "accounts",
+    "household_members", "accounts",
   ];
   await c.env.DB.batch([
     ...tables.map((t) => c.env.DB.prepare(`DELETE FROM ${t}`)),
@@ -91,16 +112,26 @@ app.post("/__dev/reset", async (c) => {
     c.env.DB.prepare("DELETE FROM books"),
     c.env.DB.prepare("DELETE FROM households"),
     c.env.DB.prepare("DELETE FROM people"),
+    c.env.DB.prepare("DELETE FROM categories WHERE active = 0"),
   ]);
   return c.json({ ok: true });
 });
 
+/** Ejecuta los recordatorios como si fuera cierta hora (?at=ISO UTC). */
 app.post("/__dev/reminders", async (c) => {
-  const at = c.req.query("at"); // ISO UTC, p. ej. 2026-12-20T01:00:00Z (= domingo 20:00 en Bogotá)
-  return c.json(await runReminders(c.env, at ? new Date(at) : new Date()));
+  const at = c.req.query("at");
+  const now = at ? new Date(at) : new Date();
+  const deps = botDeps(c.env, new URL(c.req.url).origin, buildDeps(c.env, () => now));
+  return c.json(await runReminders(deps, tzOffset(c.env), now));
 });
 
-app.route("/", web);
+/** Panel web: recibe las dependencias ya armadas. */
+app.use("*", async (c, next) => {
+  c.set("app", buildDeps(c.env));
+  c.set("botUsername", async () => (await new Telegram(c.env).call<{ username: string }>("getMe", {}))?.username ?? null);
+  await next();
+});
+app.route("/", createWeb());
 
 // Errores: se registran en los logs, pero al usuario no se le muestran detalles internos.
 app.onError((err, c) => {
@@ -113,6 +144,8 @@ app.onError((err, c) => {
 export default {
   fetch: app.fetch,
   async scheduled(_event: ScheduledController, env: Env, ctx: ExecutionContext) {
-    ctx.waitUntil(runReminders(env).then((r) => console.log(`Recordatorios enviados: ${r.sent}`)));
+    const now = new Date();
+    const deps = botDeps(env, "", buildDeps(env, () => now));
+    ctx.waitUntil(runReminders(deps, tzOffset(env), now).then((r) => console.log(`Recordatorios enviados: ${r.sent}`)));
   },
 } satisfies ExportedHandler<Env>;

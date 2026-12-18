@@ -1,21 +1,25 @@
 {
-  "name": "gd-finance",
-  "version": "0.1.0",
+  "name": "via",
+  "version": "0.2.0",
   "private": true,
   "type": "module",
-  "description": "Finanzas familiares: registro de gastos por Telegram, reportes y panel web (Cloudflare Workers + D1).",
+  "description": "VIA: finanzas familiares por chat. Registro de gastos por Telegram (texto o foto), reportes y panel web (Cloudflare Workers + D1).",
+  "license": "MIT",
   "scripts": {
     "dev": "wrangler dev --ip 127.0.0.1 --port 8787",
     "bot:local": "node scripts/local-bot.mjs",
     "dev:sim": "wrangler dev --env sim --ip 127.0.0.1 --port 8788 --persist-to .wrangler/sim",
     "simulate": "node scripts/simulate.mjs",
     "sim:login": "node scripts/sim-login.mjs",
+    "demo": "node scripts/demo.mjs",
+    "icons": "node scripts/build-icons.mjs",
     "deploy": "wrangler deploy",
-    "db:migrate:local": "wrangler d1 migrations apply gd_finance --local",
-    "db:migrate:sim": "wrangler d1 migrations apply gd_finance --local --env sim --persist-to .wrangler/sim",
-    "db:migrate:remote": "wrangler d1 migrations apply gd_finance --remote",
+    "db:migrate:local": "wrangler d1 migrations apply via --local",
+    "db:migrate:sim": "wrangler d1 migrations apply via --local --env sim --persist-to .wrangler/sim",
+    "db:migrate:remote": "wrangler d1 migrations apply via --remote",
     "typecheck": "tsc --noEmit",
-    "test": "vitest run"
+    "test": "vitest run",
+    "check": "npm run typecheck && npm test"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.22.0",
@@ -24,6 +28,7 @@
   },
   "devDependencies": {
     "@cloudflare/workers-types": "^5.20261216.1",
+    "lucide-static": "^1.94.0",
     "typescript": "^5.9.0",
     "vitest": "^5.1.2",
     "wrangler": "^4.176.0"
