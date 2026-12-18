@@ -1,6 +1,6 @@
 # VIA — finanzas familiares por chat
 
-[![CI](https://github.com/SVA999/VIA_FinaceBOT/actions/workflows/ci.yml/badge.svg)](https://github.com/SVA999/VIA_FinaceBOT/actions/workflows/ci.yml)
+[![CI](https://github.com/SVA999/VIA_BOT/actions/workflows/ci.yml/badge.svg)](https://github.com/SVA999/VIA_BOT/actions/workflows/ci.yml)
 ![Licencia MIT](https://img.shields.io/badge/licencia-MIT-1f5f3f)
 
 **VIA** permite que una familia lleve sus cuentas **escribiéndole a un bot de Telegram** ("45000 mercado efectivo") o mandándole la foto de un recibo,
@@ -61,7 +61,7 @@ Guía completa: [docs/guia-de-uso.md](docs/guia-de-uso.md).
 Sin cuentas, sin claves y sin Telegram:
 
 ```powershell
-git clone https://github.com/SVA999/VIA_FinaceBOT.git via
+git clone https://github.com/SVA999/VIA_BOT.git via
 ```
 ```powershell
 cd via; npm install
