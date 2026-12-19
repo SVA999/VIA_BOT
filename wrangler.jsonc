@@ -1,4 +1,4 @@
-{
+﻿{
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "via",
   "main": "src/index.ts",
@@ -9,12 +9,12 @@
   // CSS, JS, íconos y favicon (public/) se sirven como archivos estáticos con caché (ADR-0002).
   "assets": { "directory": "./public" },
 
-  // Base de datos. Después de `wrangler d1 create via`, pega aquí el database_id.
+  // Base de datos (creada con `wrangler d1 create via`).
   "d1_databases": [
     {
       "binding": "DB",
       "database_name": "via",
-      "database_id": "REEMPLAZAR_CON_EL_ID_DE_D1",
+      "database_id": "ceba6a14-8032-4446-9401-f98b3097e0fd",
       "migrations_dir": "migrations"
     }
   ],
@@ -26,7 +26,7 @@
     "APP_NAME": "VIA",
     "TIMEZONE_OFFSET_HOURS": "-5",
     // "anthropic", "gemini" o "" (automático: usa la que tenga clave, primero Claude)
-    "AI_PROVIDER": "",
+    "AI_PROVIDER": "gemini",
     "AI_MODEL": "claude-haiku-5-5",
     "GEMINI_MODEL": ""
   },
@@ -41,7 +41,7 @@
         {
           "binding": "DB",
           "database_name": "via",
-          "database_id": "REEMPLAZAR_CON_EL_ID_DE_D1",
+          "database_id": "solo-local-simulacion",
           "migrations_dir": "migrations"
         }
       ],

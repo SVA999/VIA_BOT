@@ -1,4 +1,24 @@
-# Cambios
+﻿# Cambios
+
+## 0.3.0 — Iteración 3 (2026-12-18)
+
+Guiada por las specs 001, 002, 005, 006 y 012. Primer despliegue en Cloudflare.
+
+### Producto
+- **Pagos fijos** (spec 012): ingresos, gastos y pagos a deudas que se repiten cada mes o cada año. Automáticos (se registran solos y
+  avisan con Deshacer) o con recordatorio (Ya lo pagué · Otro monto · Mañana · No este mes). Avisos a todo el hogar; la primera
+  respuesta vale para todos. Página "Pagos fijos", comando `/fijos` y filtro "Solo pagos fijos" en Movimientos.
+- **Categoría Bonos** (CAT-7) y **"Tienen en total"** en el Resumen (UI-27).
+- **Saldos**: los ajustes se netean (LIB-5), una cuenta sin movimientos recibe saldo inicial (LIB-6) y se avisa si un gasto la deja
+  en negativo (LIB-7).
+- Chat: el signo del monto vale en cualquier posición (CHAT-9); la IA tiene tiempo límite y modelo de respaldo (CHAT-10).
+- Formularios: el monto se escribe con puntos de miles y los campos se muestran según el tipo y la frecuencia.
+
+### Ingeniería
+- Corregido: los mensajes del bot se perdían porque no se esperaban los envíos a Telegram.
+- Desplegado en Cloudflare Workers + D1 con secretos fuera del código. IA en producción: Gemini Flash-Lite
+  (ADR-0003 actualizada; Workers AI evaluado y descartado por ahora en ADR-0009).
+- 105 pruebas y 116 verificaciones de punta a punta.
 
 ## 0.2.0 — Iteración 2 (2026-12-18)
 

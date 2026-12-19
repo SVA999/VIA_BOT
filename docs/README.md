@@ -1,4 +1,4 @@
-# Documentación de VIA
+﻿# Documentación de VIA
 
 | Documento | Contenido |
 |---|---|
@@ -7,6 +7,8 @@
 | [specs/](specs/README.md) | Especificaciones con criterios de aceptación (qué se construye y cómo se verifica) |
 | [adr/](adr/) | Registros de decisiones de arquitectura |
 | [process/ai-assisted-development.md](process/ai-assisted-development.md) | Cómo se desarrolla con IA |
+| [guia-de-uso.md](guia-de-uso.md) | Cómo usar el bot y el panel (para la familia) |
+| [instalacion.md](instalacion.md) | Probar en el PC, conectar un bot real y desplegar en Cloudflare |
 
 ## Decisiones (ADR)
 
@@ -20,3 +22,4 @@
 | [0006](adr/0006-seguridad-del-panel.md) | Acceso sin contraseñas | Aceptada |
 | [0007](adr/0007-iconos-lucide.md) | Íconos Lucide; emojis solo como contenido | Aceptada |
 | [0008](adr/0008-esquema-antes-del-despliegue.md) | Esquema consolidado hasta v1.0 | Aceptada |
+| [0009](adr/0009-workers-ai-para-produccion.md) | Workers AI como IA en producción | Rechazada |

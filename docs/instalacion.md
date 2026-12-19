@@ -1,4 +1,4 @@
-# Instalación, bot local y despliegue
+﻿# Instalación, bot local y despliegue
 
 ## ¿Cómo funciona un bot de Telegram? (para principiantes)
 
@@ -69,7 +69,7 @@ El proveedor se cambia sin tocar código, con `AI_PROVIDER` (`gemini`, `anthropi
 | Costo | Nivel gratuito con límites | ≈ US$0,10/mes con uso familiar (prepago) |
 | Clave | [aistudio.google.com](https://aistudio.google.com) → `GEMINI_API_KEY` | Consola de Anthropic → `ANTHROPIC_API_KEY` |
 | Privacidad | En el **nivel gratuito**, Google puede usar lo que envías para mejorar sus productos | No se usa para entrenar |
-| Uso recomendado | **Solo pruebas con datos inventados** | Uso real |
+| Uso recomendado | Pruebas con datos inventados; en producción solo si aceptas ese riesgo de privacidad (es lo que usa VIA hoy) | Uso real |
 
 Sin ninguna clave el bot funciona igual con el formato simple (`45000 mercado efectivo`); solo no entiende texto libre ni fotos.
 
@@ -106,15 +106,19 @@ npm install
    ```powershell
    npx wrangler secret put ANTHROPIC_API_KEY
    ```
+   (o `GEMINI_API_KEY`, y `"AI_PROVIDER": "gemini"` en `wrangler.jsonc`)
    - `TELEGRAM_WEBHOOK_SECRET`: una cadena larga inventada (letras, números, `_` y `-`).
    - `ADMIN_SETUP_CODE`: otra cadena inventada (mínimo 8 caracteres, letras y números); con ella te vuelves admin.
-   - `ANTHROPIC_API_KEY`: opcional.
+   - `ANTHROPIC_API_KEY` / `GEMINI_API_KEY`: opcionales.
+   - Guarda una copia de estos valores en `.dev.vars.production` (git lo ignora) para no perderlos.
 5. **Publica**:
    ```powershell
    npm run deploy
    ```
    Te da una URL como `https://via.TU-SUBDOMINIO.workers.dev`.
 6. **Conecta el bot**: abre `https://via.TU-SUBDOMINIO.workers.dev/setup?code=TU_ADMIN_SETUP_CODE`. Te muestra el enlace para volverte administrador: ábrelo en Telegram.
+   Desde ese momento el bot de Telegram responde desde Cloudflare y `npm run bot:local` deja de recibir mensajes con ese mismo bot
+   (Telegram usa webhook **o** consulta, no ambos). Para probar en el PC usa la simulación o un segundo bot.
 7. En el bot escribe `/panel` → **Administrar**: crea el hogar, invita a las personas y agrega las cuentas de cada libro con su saldo actual.
 
 ### La API de Claude

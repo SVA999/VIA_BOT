@@ -1,4 +1,4 @@
-# VIA — finanzas familiares por chat
+﻿# VIA — finanzas familiares por chat
 
 [![CI](https://github.com/SVA999/VIA_BOT/actions/workflows/ci.yml/badge.svg)](https://github.com/SVA999/VIA_BOT/actions/workflows/ci.yml)
 ![Licencia MIT](https://img.shields.io/badge/licencia-MIT-1f5f3f)
@@ -8,6 +8,11 @@ y ver todo en un **panel web** pensado para personas no técnicas.
 
 Nació de un problema real: mis padres no sabían en qué se iba la plata y una hoja de Excel no funcionaba para ellos.
 La regla de diseño fue simple: **si mis papás no lo entienden, no está terminado**.
+
+**Estado:** en uso real por mi familia desde diciembre de 2026, desplegado en Cloudflare con costo de infraestructura cero.
+
+| 12 especificaciones | 9 decisiones (ADR) | 105 pruebas | 116 verificaciones de punta a punta | 0 USD/mes |
+|:-:|:-:|:-:|:-:|:-:|
 
 <p align="center">
   <img src="docs/img/resumen-movil.jpg" alt="Resumen del mes en el celular: gastos, ingresos, lo que queda y en qué se fue la plata" width="260">
@@ -41,7 +46,10 @@ VIA:  🏦 Abono a deuda · $250.000  (Banco → Moto)
 - **IA solo cuando hace falta**: el formato simple se lee con reglas (gratis e instantáneo); el texto libre y las fotos de recibos usan IA.
 - **Siempre se sabe dónde está la plata**: cada registro tiene cuenta de origen o destino; si falta, el bot pregunta con botones.
 - **Deudas y préstamos**: abonos, avance, "presté 100000 a Pedro", "Pedro me pagó 50000".
-- Resúmenes (`/hoy`, `/mes`, `/anio`), correcciones con botones y recordatorios diarios.
+- **Pagos fijos**: el sueldo, el bono de mercado o Netflix se registran solos cada mes; la tarjeta o los servicios, el bot los pregunta
+  ("Ya lo pagué", "Otro monto", "Mañana"). Le avisa a todo el hogar y la primera respuesta vale para todos.
+- **Avisa antes de equivocarse**: si un gasto deja una cuenta en negativo, pide confirmar.
+- Resúmenes (`/hoy`, `/mes`, `/anio`, `/fijos`), correcciones con botones y recordatorios diarios.
 
 **En el panel**
 
@@ -52,6 +60,8 @@ VIA:  🏦 Abono a deuda · $250.000  (Banco → Moto)
 - **Mobile first**: menú hamburguesa, botón flotante **Registrar**, formulario que muestra solo lo necesario según el tipo.
 - **Movimientos por año y mes** (como pestañas de Excel), filtros avanzados y exportación CSV.
 - **Reportes** del año, por categoría, cuenta y persona.
+- **Pagos fijos** agrupados en ingresos, suscripciones y cuotas, con el total que se va cada mes.
+- **"Tienen en total"**: cuánta plata hay hoy entre todas las cuentas, no solo lo que quedó del mes.
 - **Privado por diseño**: cada persona tiene su libro personal; el hogar, uno compartido. Ni el administrador ve los libros personales ajenos.
 
 Guía completa: [docs/guia-de-uso.md](docs/guia-de-uso.md).
@@ -85,7 +95,7 @@ flowchart LR
   SVC --> DOM[domain/<br/>reglas puras]
   SVC -.puertos.-> INFRA[infra/<br/>D1 · Telegram · IA]
   INFRA --> D1[(Cloudflare D1)]
-  INFRA --> AI[Claude Haiku / Gemini]
+  INFRA --> AI[Gemini Flash-Lite / Claude Haiku]
 ```
 
 - **`domain/`**: reglas puras (dinero en centavos, fechas, lector de mensajes, cálculos de reportes). Sin I/O, probado al 100 %.
@@ -99,7 +109,8 @@ Las reglas de dependencia **se verifican con pruebas** ([`test/architecture.test
 |---|---|---|
 | Ejecución | Cloudflare Workers + D1 | Costo cero para una familia, sin servidores que mantener ([ADR-0001](docs/adr/0001-cloudflare-workers-d1.md)) |
 | Web | Hono JSX en el servidor + JS mínimo | Rápido en celulares viejos, funciona sin JS, sin SPA que mantener ([ADR-0002](docs/adr/0002-hono-ssr-mejora-progresiva.md)) |
-| IA | Reglas primero; Claude Haiku 5.5 o Gemini detrás de una interfaz | ≈ US$0,10 al mes; el proveedor se cambia con una variable ([ADR-0003](docs/adr/0003-ia-hibrida-intercambiable.md)) |
+| IA | Reglas primero; Gemini Flash-Lite (con modelo de respaldo y tiempo límite) o Claude Haiku detrás de una interfaz | El 80–90 % de los registros no usa IA; el proveedor se cambia con una variable ([ADR-0003](docs/adr/0003-ia-hibrida-intercambiable.md); alternativas evaluadas en [ADR-0009](docs/adr/0009-workers-ai-para-produccion.md)) |
+| Tareas programadas | Cron de Workers cada hora | Recordatorios y pagos fijos sin servidor; cada ocurrencia se registra una sola vez aunque el cron se repita |
 | Dinero | Enteros en centavos | Sin errores de redondeo ([ADR-0004](docs/adr/0004-montos-en-centavos.md)) |
 | Íconos | Lucide en un sprite SVG | Consistentes y accesibles; emojis solo en el chat y las categorías ([ADR-0007](docs/adr/0007-iconos-lucide.md)) |
 
@@ -120,7 +131,7 @@ Todas las decisiones: [docs/adr/](docs/README.md).
 |---|---|
 | `npm run typecheck` | TypeScript estricto |
 | `npm test` | Dominio, servicios contra SQLite real, reglas de arquitectura y búsqueda de secretos |
-| `npm run simulate` | Una familia completa de punta a punta (chat y panel) con más de 100 verificaciones, cada una con el criterio de aceptación que cubre |
+| `npm run simulate` | Una familia completa de punta a punta (chat, panel y cron) con 116 verificaciones, cada una con el criterio de aceptación que cubre |
 
 La [CI](.github/workflows/ci.yml) corre las tres en cada push y pull request.
 
@@ -135,6 +146,16 @@ VIA se construyó con un asistente de IA (Claude) bajo un proceso **guiado por e
 5. **Revisión humana** del diff antes de cada commit.
 
 El proceso, y los errores reales que atrapó, están en [docs/process/ai-assisted-development.md](docs/process/ai-assisted-development.md).
+
+## Problemas reales que resolví
+
+- **El bot no respondía en producción local.** Las respuestas a Telegram se lanzaban sin esperar (`void send(...)`) y Workers cancela
+  lo pendiente al terminar la petición. Se corrigió esperando cada envío; ahora hay una regla y una prueba para eso.
+- **Ajustar un saldo inflaba los reportes.** Corregir una cuenta creaba un "gasto" y luego un "ingreso" del mismo valor. Los ajustes
+  ahora se netean y aparecen aparte como "Ajuste a favor" o "Sin registrar" (LIB-5).
+- **La IA dejaba el chat colgado** cuando Gemini estaba saturado. Cada intento tiene 20 s y hay un modelo de respaldo (CHAT-10).
+- **Un pago fijo no puede registrarse dos veces** aunque el cron corra varias veces o haya estado apagado: cada ocurrencia tiene una
+  clave única en la base, y la primera persona que responde un recordatorio lo resuelve para todo el hogar (PROG-1, PROG-4).
 
 ## Documentación
 
