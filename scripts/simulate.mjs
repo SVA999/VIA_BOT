@@ -1,4 +1,4 @@
-// Simula una familia completa contra el servidor de simulación (no llama a Telegram ni a la IA).
+﻿// Simula una familia completa contra el servidor de simulación (no llama a Telegram ni a la IA).
 // Uso:  npm run db:migrate:sim  (una vez) ;  npm run dev:sim  (otra terminal) ;  npm run simulate
 const BASE = process.env.BASE_URL ?? "http://127.0.0.1:8788";
 const SECRET = process.env.WEBHOOK_SECRET ?? "local-secret-123";
@@ -402,8 +402,58 @@ r = await web(andresCookie, `/admin/categorias/${plantasId}`, plantas); // sin "
 r = await web(andresCookie, "/registrar");
 check(plantasId && !r.body.includes("Plantas de prueba"), "categorías: archivada no aparece al registrar [CAT-1]");
 
+// Pagos fijos (spec 012): se crean en el panel, el cron los registra o recuerda, y avisa a toda la casa
+r = await web(papaCookie, "/fijos");
+check(r.status === 200 && r.body.includes("Ingresos fijos") && r.body.includes("Suscripciones") && r.body.includes("Pagos y cuotas") && r.body.includes('href="/fijos"'),
+  "pagos fijos: página con tres grupos en el menú [PROG-8]");
+const fijoNequi = pick(r.body, /<option value="(\d+)">Nequi \(Casa\)/);
+const catBonos = pick(r.body, /<option value="(\d+)">🎟️ Bonos/);
+const catServ = pick(r.body, /<option value="(\d+)">💡 Servicios/);
+check(Boolean(catBonos), "categorías: Bonos existe para ingresos [CAT-7]");
+const localToday = new Date(Date.now() - 5 * 3_600_000).toISOString().slice(0, 10);
+const nextFirst = new Date(Date.UTC(Number(localToday.slice(0, 4)), Number(localToday.slice(5, 7)), 1)).toISOString().slice(0, 10);
+const fijo = { frequency: "monthly", day: "1", month: "1", starts_on: localToday, ends_on: "" };
+r = await web(papaCookie, "/fijos", { ...fijo, type: "income", name: "Bono mercado", amount: "450.000", account_id: fijoNequi, category_income: catBonos, mode: "auto" });
+check(r.status === 302 && decodeURIComponent(r.location).includes("Pago fijo creado"), "pagos fijos: crear el bono como ingreso automático");
+r = await web(papaCookie, "/fijos", { ...fijo, type: "expense", name: "Servicios del mes", amount: "380.000", account_id: fijoNequi, category_expense: catServ, mode: "remind" });
+check(r.status === 302, "pagos fijos: crear uno que pregunta el monto");
+r = await web(andresCookie, "/fijos", { ...fijo, type: "expense", name: "Intruso", amount: "1.000", account_id: fijoNequi, category_expense: catServ, mode: "auto" });
+check(decodeURIComponent(r.location ?? "").includes("err="), "pagos fijos: Andrés no puede usar una cuenta de la Casa [PROG-7]");
+r = await web(papaCookie, "/fijos");
+check(r.body.includes("$380.000") && r.body.includes("$450.000") && r.body.includes("te pregunta"), "pagos fijos: totales al mes y modo [PROG-8]");
+
+await outbox();
+const runAt = `${nextFirst}T13:00:00Z`; // 8:00 en Colombia
+r = await fetch(`${BASE}/__dev/schedules?at=${runAt}`, { method: "POST" }).then((x) => x.json());
+out = await outbox();
+show(`Cron de programados (${nextFirst} 8:00)`, out);
+const toChat = (id) => out.filter((m) => m.chat_id === id);
+check(r.sent === 4 && toChat(USERS.papa.id).length === 2 && toChat(USERS.mama.id).length === 2, "programados: los avisos llegan a Papá y a Mamá (toda la casa)");
+check(texts(out).some((t) => t.includes("Entró Bono mercado") && t.includes("+$450.000")) && Boolean(button(out, "Deshacer")), "programados: el automático se registra y avisa con Deshacer [PROG-9]");
+const remind = button(toChat(USERS.mama.id), "Ya lo pagué");
+check(texts(out).some((t) => t.includes("Hoy toca Servicios del mes")) && Boolean(remind), "programados: el de recordar pregunta con botones [PROG-4]");
+r = await fetch(`${BASE}/__dev/schedules?at=${runAt}`, { method: "POST" }).then((x) => x.json());
+check(r.sent === 0, "programados: correr el cron otra vez no duplica nada [PROG-1]");
+await outbox();
+out = await say("mama", "/fijos");
+check(texts(out)[0].includes("Pagos fijos") && texts(out)[0].includes("Gastos fijos al mes"), "chat: /fijos lista los próximos y el total [PROG-8]");
+out = await tap("mama", remind.callback_data, 77);
+show("Mamá toca ✅ Ya lo pagué", out);
+check(texts(out).some((t) => t.includes("Mamá registró $380.000")), "programados: Mamá lo resuelve y queda registrado [PROG-4]");
+out = await tap("papa", remind.callback_data, 78);
+check(texts(out).some((t) => t.includes("ya lo resolvió Mamá")), "programados: Papá ve que ya lo resolvió Mamá (no se registra dos veces)");
+r = await web(papaCookie, `/movimientos?libro=${casaId}&anio=${nextFirst.slice(0, 4)}&mes=${Number(nextFirst.slice(5, 7))}&origen=programado`);
+check(r.body.includes("Bono mercado") && r.body.includes("Servicios del mes") && r.body.includes("Pago fijo"), "movimientos: filtro «Solo pagos fijos» [PROG-10]");
+r = await web(papaCookie, `/?libro=${casaId}`);
+check(r.body.includes("Tienen en total"), "resumen: «Tienen en total» junto a Quedan [UI-27]");
+const bonoSchedule = pick((await web(papaCookie, "/fijos")).body, /action="\/fijos\/(\d+)\/pausar"/);
+r = await web(andresCookie, `/fijos/${bonoSchedule}/pausar`, {});
+check(r.status === 302 && !decodeURIComponent(r.location ?? "").includes("pausado"), "pagos fijos: Andrés no puede pausar los de la Casa [PROG-7]");
+r = await web(papaCookie, `/fijos/${bonoSchedule}/pausar`, {});
+check(decodeURIComponent(r.location ?? "").includes("pausado"), "pagos fijos: Papá lo pausa [PROG-6]");
+
 // Seguridad
-const head = await fetch(`${BASE}/`, { headers: { cookie: papaCookie } });
+const head =await fetch(`${BASE}/`, { headers: { cookie: papaCookie } });
 const csp = head.headers.get("content-security-policy") ?? "";
 check(csp.includes("default-src 'none'") && csp.includes("script-src 'self'") && !csp.includes("unsafe-inline"), "seguridad: CSP estricta sin unsafe-inline [UI-25]");
 check(head.headers.get("x-frame-options") !== null && head.headers.get("cache-control") === "no-store" && head.headers.get("referrer-policy") === "no-referrer",

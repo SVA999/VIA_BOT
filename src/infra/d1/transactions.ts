@@ -1,4 +1,4 @@
-import type { Draft, Transaction } from "../../domain/types";
+﻿import type { Draft, Transaction } from "../../domain/types";
 import type { TransactionRepo, TxFilter, TxTotals } from "../../services/ports";
 import { all, limitClause, placeholders, type DB } from "./client";
 
@@ -17,6 +17,7 @@ function where(f: TxFilter): { sql: string; values: unknown[] } {
   if (f.personId) add("person_id = ?", f.personId);
   if (f.createdBy) add("created_by = ?", f.createdBy);
   if (f.accountId) add("(account_id = ? OR to_account_id = ?)", f.accountId, f.accountId);
+  if (f.scheduled) parts.push("schedule_id IS NOT NULL");
   if (f.q) add("description LIKE ? ESCAPE '\\'", `%${f.q.replace(/[\\%_]/g, (m) => `\\${m}`)}%`);
   if (f.min !== undefined) add("ABS(amount) >= ?", f.min);
   if (f.max !== undefined) add("ABS(amount) <= ?", f.max);
@@ -34,10 +35,10 @@ export class D1TransactionRepo implements TransactionRepo {
     const r = await this.db
       .prepare(
         `INSERT INTO transactions
-          (book_id, type, amount, currency, account_id, to_account_id, category_id, description, occurred_on, person_id, created_by, source)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id`,
+          (book_id, type, amount, currency, account_id, to_account_id, category_id, description, occurred_on, person_id, created_by, source, schedule_id)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id`,
       )
-      .bind(d.bookId, d.type, d.amount, d.currency, d.accountId, d.toAccountId, d.categoryId, d.description, d.date, d.personId, createdBy, d.source)
+      .bind(d.bookId, d.type, d.amount, d.currency, d.accountId, d.toAccountId, d.categoryId, d.description, d.date, d.personId, createdBy, d.source, d.scheduleId ?? null)
       .first<{ id: number }>();
     return r!.id;
   }

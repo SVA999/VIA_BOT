@@ -1,4 +1,4 @@
-/**
+﻿/**
  * Puertos: lo que los casos de uso necesitan del mundo exterior.
  * La infraestructura (src/infra) los implementa; los servicios solo conocen estas interfaces (inversión de dependencias).
  */
@@ -6,6 +6,7 @@ import type {
   Account, AccountKind, Book, Category, DebtRow, Draft, Household, Person, Transaction, TxType,
 } from "../domain/types";
 import type { AiParsed, AiInput } from "../domain/parsing/ai-schema";
+import type { Schedule } from "../domain/schedules";
 
 export interface NewPerson {
   name: string;
@@ -99,6 +100,8 @@ export interface TxFilter {
   personId?: number;
   createdBy?: number;
   accountId?: number;
+  /** solo los creados por un programado (PROG-10) */
+  scheduled?: boolean;
   /** texto dentro del detalle */
   q?: string;
   min?: number;
@@ -157,6 +160,39 @@ export interface ActivityRepo {
   aiUsageSince(since: string): Promise<{ calls: number; input_tokens: number; output_tokens: number; photos: number; other_calls: number }>;
 }
 
+export type NewSchedule = Omit<Schedule, "id" | "paused" | "active">;
+export type ScheduleUpdate = Partial<Omit<Schedule, "id" | "book_id" | "created_by">>;
+
+export interface ScheduleRun {
+  schedule_id: number;
+  due_on: string;
+  status: "done" | "pending" | "skipped";
+  transaction_id: number | null;
+  resolved_by: number | null;
+  remind_on: string | null;
+  notices: string;
+}
+
+/** Movimientos programados (spec 012). */
+export interface ScheduleRepo {
+  get(id: number): Promise<Schedule | null>;
+  /** Activos (también pausados) de estos libros. */
+  listByBooks(bookIds: number[]): Promise<Schedule[]>;
+  /** Activos y sin pausa de todos los libros (para el cron). */
+  runnable(): Promise<Schedule[]>;
+  insert(s: NewSchedule): Promise<Schedule>;
+  update(id: number, s: ScheduleUpdate): Promise<void>;
+  /** Reserva una ocurrencia; false si ya existía (PROG-1). */
+  claimRun(scheduleId: number, dueOn: string, status: ScheduleRun["status"], remindOn: string | null): Promise<boolean>;
+  getRun(scheduleId: number, dueOn: string): Promise<ScheduleRun | null>;
+  /** Pasa una ocurrencia pendiente a hecha u omitida; false si alguien ya la resolvió. */
+  resolveRun(scheduleId: number, dueOn: string, status: "done" | "skipped", by: number | null): Promise<boolean>;
+  setRunTransaction(scheduleId: number, dueOn: string, txId: number): Promise<void>;
+  /** Pendientes cuyo recordatorio toca enviar hoy o antes. */
+  remindersDue(today: string): Promise<ScheduleRun[]>;
+  setReminder(scheduleId: number, dueOn: string, remindOn: string | null, notices?: Array<[number, number]>): Promise<void>;
+}
+
 export interface Repos {
   people: PeopleRepo;
   books: BookRepo;
@@ -167,6 +203,7 @@ export interface Repos {
   drafts: DraftRepo;
   auth: AuthRepo;
   activity: ActivityRepo;
+  schedules: ScheduleRepo;
 }
 
 /** Lector con IA (Claude o Gemini). */

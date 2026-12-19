@@ -87,13 +87,52 @@ CREATE TABLE transactions (
   occurred_on   TEXT NOT NULL,               -- YYYY-MM-DD (hora local)
   person_id     INTEGER REFERENCES people(id),   -- de quién es el gasto
   created_by    INTEGER REFERENCES people(id),   -- quién lo registró
-  source        TEXT NOT NULL DEFAULT 'quick' CHECK (source IN ('quick', 'ai', 'photo', 'web', 'command')),
+  source        TEXT NOT NULL DEFAULT 'quick' CHECK (source IN ('quick', 'ai', 'photo', 'web', 'command', 'schedule')),
+  schedule_id   INTEGER REFERENCES schedules(id),  -- lo creó un programado (PROG-10)
   created_at    TEXT NOT NULL DEFAULT (datetime('now')),
   deleted_at    TEXT
 );
 CREATE INDEX idx_tx_book_date ON transactions(book_id, occurred_on);
 CREATE INDEX idx_tx_creator ON transactions(created_by, created_at);
 CREATE INDEX idx_tx_category ON transactions(category_id, occurred_on);
+
+-- Movimientos programados (spec 012): ingresos, gastos y pagos que se repiten cada mes o cada año.
+CREATE TABLE schedules (
+  id            INTEGER PRIMARY KEY AUTOINCREMENT,
+  book_id       INTEGER NOT NULL REFERENCES books(id),
+  type          TEXT NOT NULL CHECK (type IN ('expense', 'income', 'transfer')),  -- transfer = pago a deuda/tarjeta
+  name          TEXT NOT NULL,
+  amount        INTEGER NOT NULL,
+  currency      TEXT NOT NULL DEFAULT 'COP',
+  account_id    INTEGER NOT NULL REFERENCES accounts(id),
+  to_account_id INTEGER REFERENCES accounts(id),
+  category_id   INTEGER REFERENCES categories(id),
+  person_id     INTEGER REFERENCES people(id),
+  created_by    INTEGER REFERENCES people(id),
+  frequency     TEXT NOT NULL DEFAULT 'monthly' CHECK (frequency IN ('monthly', 'yearly')),
+  day           INTEGER NOT NULL CHECK (day BETWEEN 0 AND 28),  -- 0 = último día del mes
+  month         INTEGER CHECK (month BETWEEN 1 AND 12),          -- solo anuales
+  mode          TEXT NOT NULL DEFAULT 'auto' CHECK (mode IN ('auto', 'remind')),
+  starts_on     TEXT NOT NULL,
+  ends_on       TEXT,
+  paused        INTEGER NOT NULL DEFAULT 0,
+  active        INTEGER NOT NULL DEFAULT 1,  -- 0 = borrado o terminado (deuda pagada)
+  created_at    TEXT NOT NULL DEFAULT (datetime('now'))
+);
+CREATE INDEX idx_schedules_book ON schedules(book_id, active);
+
+-- Cada ocurrencia de un programado, una sola vez (PROG-1): la clave primaria impide duplicar.
+CREATE TABLE schedule_runs (
+  schedule_id    INTEGER NOT NULL REFERENCES schedules(id) ON DELETE CASCADE,
+  due_on         TEXT NOT NULL,
+  status         TEXT NOT NULL CHECK (status IN ('done', 'pending', 'skipped')),
+  transaction_id INTEGER REFERENCES transactions(id),
+  resolved_by    INTEGER REFERENCES people(id),
+  remind_on      TEXT,                          -- cuándo (re)enviar el recordatorio; NULL = ya enviado
+  notices        TEXT NOT NULL DEFAULT '[]',    -- [[chat_id, message_id], …] para mostrar a todos quién lo resolvió
+  created_at     TEXT NOT NULL DEFAULT (datetime('now')),
+  PRIMARY KEY (schedule_id, due_on)
+);
 
 -- Registros pendientes de confirmar en el chat (los que vienen de IA o foto)
 CREATE TABLE drafts (
@@ -180,4 +219,5 @@ INSERT INTO categories (name, kind, emoji, aliases) VALUES
   ('Otros',            'expense', '📦', 'otro,otros,varios,compra'),
   ('Salario',          'income',  '💰', 'salario,sueldo,quincena,nomina,nómina'),
   ('Ventas',           'income',  '🏷️', 'venta,ventas,vendi,vendí'),
-  ('Otros ingresos',   'income',  '➕', 'ingreso,bono,intereses,regalo recibido');
+  ('Bonos',            'income',  '🎟️', 'bono,bonos,sodexo,tarjeta bono'),
+  ('Otros ingresos',   'income',  '➕', 'ingreso,intereses,regalo recibido');

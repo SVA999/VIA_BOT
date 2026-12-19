@@ -1,4 +1,4 @@
-/** Entrada del bot: decide qué hacer con cada actualización de Telegram. */
+﻿/** Entrada del bot: decide qué hacer con cada actualización de Telegram. */
 import { esc } from "../domain/text";
 import { loadContext } from "../services/context";
 import { startChat } from "../services/people";
@@ -6,6 +6,7 @@ import type { TgMessage, TgUpdate } from "../infra/telegram";
 import { handleCallback } from "./callbacks";
 import { handleCommand } from "./commands";
 import { handleEntry, handleMedia, handleState } from "./entry";
+import { handleScheduleAmount } from "./schedules";
 import { HELP_TEXT, NOT_REGISTERED } from "./texts";
 import type { BotDeps } from "./deps";
 
@@ -34,7 +35,8 @@ export async function handleUpdate(deps: BotDeps, update: TgUpdate): Promise<voi
     return handleCommand(deps, msg.chat.id, ctx, text);
   }
   const state = await repos.drafts.getChatState(person.id);
-  if (state && (await handleState(deps, state, text, msg.chat.id, ctx))) return;
+  if (state?.state === "sched_amount" && (await handleScheduleAmount(deps, state.data, text, msg.chat.id, ctx))) return;
+  if (state && state.state !== "sched_amount" && (await handleState(deps, state, text, msg.chat.id, ctx))) return;
   return handleEntry(deps, msg.chat.id, ctx, text, {});
 }
 

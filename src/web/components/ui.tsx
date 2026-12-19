@@ -1,4 +1,4 @@
-/** Componentes base del panel (spec 005). Sin estilos ni scripts en línea (UI-25). */
+﻿/** Componentes base del panel (spec 005). Sin estilos ni scripts en línea (UI-25). */
 import type { Child, FC } from "hono/jsx";
 import type { Person } from "../../domain/types";
 
@@ -9,12 +9,13 @@ export const Icon: FC<{ name: string; class?: string; label?: string }> = ({ nam
   </svg>
 );
 
-export type NavKey = "inicio" | "movimientos" | "reportes" | "deudas" | "prestamos" | "admin" | "registrar";
+export type NavKey = "inicio" | "movimientos" | "reportes" | "fijos" | "deudas" | "prestamos" | "admin" | "registrar";
 
 const NAV: Array<{ key: NavKey; href: string; label: string; icon: string; admin?: boolean }> = [
   { key: "inicio", href: "/", label: "Resumen", icon: "layout-dashboard" },
   { key: "movimientos", href: "/movimientos", label: "Movimientos", icon: "arrow-left-right" },
   { key: "reportes", href: "/reportes", label: "Reportes", icon: "chart-column" },
+  { key: "fijos", href: "/fijos", label: "Pagos fijos", icon: "repeat" },
   { key: "deudas", href: "/deudas", label: "Deudas", icon: "landmark" },
   { key: "prestamos", href: "/prestamos", label: "Préstamos", icon: "hand-coins" },
   { key: "admin", href: "/admin", label: "Administrar", icon: "settings", admin: true },

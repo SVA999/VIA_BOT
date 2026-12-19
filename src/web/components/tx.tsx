@@ -1,4 +1,4 @@
-/** Movimientos: etiqueta, lista (tarjetas/tabla, UI-23) y formulario de registro (UI-6). */
+﻿/** Movimientos: etiqueta, lista (tarjetas/tabla, UI-23) y formulario de registro (UI-6). */
 import type { FC } from "hono/jsx";
 import { formatMoney } from "../../domain/money";
 import { prettyDate } from "../../domain/dates";
@@ -51,6 +51,7 @@ export const TxList: FC<{ ctx: PersonContext; txs: Transaction[]; showPerson?: b
                   {prettyDate(t.occurred_on)} · {l.label}
                   {t.type !== "transfer" && accountName(t.account_id) ? ` · ${accountName(t.account_id)}` : ""}
                   {showPerson && personName(t.person_id) ? ` · ${personName(t.person_id)}` : ""}
+                  {t.schedule_id ? " · Pago fijo" : ""}
                 </span>
               </a>
             </li>
@@ -76,7 +77,7 @@ export const TxList: FC<{ ctx: PersonContext; txs: Transaction[]; showPerson?: b
               return (
                 <tr>
                   <td class="nowrap">{prettyDate(t.occurred_on)}</td>
-                  <td>{t.description}</td>
+                  <td>{t.description}{t.schedule_id ? <span class="tag"><Icon name="repeat" class="icon-sm" /> fijo</span> : null}</td>
                   <td>{l.emoji ? <span class="emoji" aria-hidden="true">{l.emoji}</span> : null}{l.label}</td>
                   <td>{t.type === "transfer" ? "" : accountName(t.account_id)}</td>
                   {showPerson ? <td>{personName(t.person_id)}</td> : null}

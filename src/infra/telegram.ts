@@ -1,4 +1,4 @@
-/** Cliente de la API de Telegram. Con TELEGRAM_DRY_RUN=1 no llama a Telegram: guarda los mensajes en la tabla outbox. */
+﻿/** Cliente de la API de Telegram. Con TELEGRAM_DRY_RUN=1 no llama a Telegram: guarda los mensajes en la tabla outbox. */
 import type { Env } from "../env";
 
 export interface InlineButton {
@@ -121,6 +121,7 @@ export const BOT_COMMANDS = [
   { command: "ultimos", description: "Últimos registros (para corregir o borrar)" },
   { command: "deudas", description: "Lo que debes" },
   { command: "prestamos", description: "Lo que te deben" },
+  { command: "fijos", description: "Pagos fijos: lo que toca esta semana y el total al mes" },
   { command: "deuda", description: "Registrar una deuda: /deuda Moto 6000000 debo 4500000 cuota 250000" },
   { command: "por", description: "Registrar un gasto de otra persona: /por mamá 20000 droguería" },
   { command: "casa", description: "Registrar en la casa: /casa 45000 mercado" },

@@ -1,4 +1,4 @@
-# 006 — Categorías globales ordenadas por uso
+﻿# 006 — Categorías globales ordenadas por uso
 
 - Estado: implementada (iteración 2)
 - Relacionado: ADR-0005, ADR-0008
@@ -26,5 +26,5 @@ Ingresos: Salario, Ventas, Otros ingresos.
 - **CAT-4** Dos categorías no pueden tener la misma palabra clave (el formulario lo avisa).
 - **CAT-5** Archivar una categoría la quita de botones y formularios, pero los movimientos viejos la siguen mostrando.
 - **CAT-6** Los reportes de distintos libros usan las mismas categorías (comparables).
-- **CAT-7** *(propuesta, iteración 3)* Categoría de ingreso **Bonos** 🎟️ (palabras clave: `bono, bonos, sodexo, tarjeta bono`)
+- **CAT-7** *(iteración 3)* Categoría de ingreso **Bonos** 🎟️ (palabras clave: `bono, bonos, sodexo, tarjeta bono`)
   en la lista inicial, para separar en Reportes los bonos de alimentación o de mercado del salario (spec 012).

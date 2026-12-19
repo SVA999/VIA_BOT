@@ -1,4 +1,4 @@
-// VIA — mejoras progresivas del panel (spec 005, ADR-0002).
+﻿// VIA — mejoras progresivas del panel (spec 005, ADR-0002).
 // Todo funciona sin este archivo; aquí solo se agrega comodidad: menú, hoja de registro, campos por tipo,
 // vista previa del monto, avisos, confirmaciones y estado "Guardando…".
 (() => {
@@ -98,11 +98,28 @@
     if (m[2] && m[2].startsWith("m")) value *= 1e6;
     return Number.isFinite(value) && value > 0 ? value : null;
   }
+  /** Pone los puntos de miles mientras se escribe (12500 -> 12.500) sin mover el cursor de su dígito. */
+  function groupDigits(input) {
+    const raw = input.value;
+    const clean = raw.replace(/[\s$]/g, "");
+    if (!/^[\d.]*(,\d*)?$/.test(clean)) return; // "45mil", "-200.000": se deja como lo escribió
+    const caretDigits = raw.slice(0, input.selectionStart ?? raw.length).replace(/\D/g, "").length;
+    const [intPart, dec] = clean.split(",");
+    const grouped = intPart.replace(/\./g, "").replace(/^0+(?=\d)/, "").replace(/\B(?=(\d{3})+(?!\d))/g, ".");
+    const next = dec === undefined ? grouped : `${grouped},${dec.slice(0, 2)}`;
+    if (next === raw) return;
+    input.value = next;
+    let pos = 0;
+    for (let seen = 0; pos < next.length && seen < caretDigits; pos++) if (/\d/.test(next[pos])) seen++;
+    input.setSelectionRange(pos, pos);
+  }
   $$("input[data-money]").forEach((input) => {
     const out = input.parentElement.querySelector(".money-preview");
     const update = () => {
-      const v = parseAmount(input.value);
-      if (out) out.textContent = v ? "$" + fmt.format(v) : "";
+      groupDigits(input);
+      // La vista previa solo hace falta si escribió palabras ("45mil", "1,5 millones"); si no, el campo ya se ve formateado
+      const v = /^[\d.,]*$/.test(input.value) ? null : parseAmount(input.value);
+      if (out) out.textContent = v ? "= $" + fmt.format(v) : "";
     };
     input.addEventListener("input", update);
     update();

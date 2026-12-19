@@ -1,9 +1,9 @@
-/** Resumen del mes: lo más importante en un vistazo (spec 005). */
+﻿/** Resumen del mes: lo más importante en un vistazo (spec 005). */
 import { Hono } from "hono";
 import type { FC } from "hono/jsx";
 import { addDays, monthFromKey, monthKey, monthRange, prettyDate } from "../../domain/dates";
 import { formatMoney, formatShort } from "../../domain/money";
-import { percentChange, type Summary } from "../../domain/summary";
+import { moneyOnHand, percentChange, type Summary } from "../../domain/summary";
 import type { Book, PersonContext, Transaction } from "../../domain/types";
 import { debtTotals } from "../../services/debts";
 import { periodSummary } from "../../services/reports";
@@ -57,7 +57,7 @@ const DailyChart: FC<{ days: Array<{ day: string; total: number }>; currency: st
   );
 };
 
-const Kpis: FC<{ s: Summary; prev: Summary }> = ({ s, prev }) => {
+const Kpis: FC<{ s: Summary; prev: Summary; onHand: { total: number; otherCurrencies: string[] } }> = ({ s, prev, onHand }) => {
   const cur = s.currency;
   const change = percentChange(s.expense, prev.expense);
   return (
@@ -77,6 +77,11 @@ const Kpis: FC<{ s: Summary; prev: Summary }> = ({ s, prev }) => {
         <div class="kpi-label"><Icon name="wallet" class="icon-sm" /> {s.balance >= 0 ? "Quedan" : "Faltan"}</div>
         <div class="kpi-value">{formatMoney(Math.abs(s.balance), cur)}</div>
         <div class="kpi-note">Ingresos menos gastos{s.debtPayments || s.lent ? ", abonos y préstamos" : ""}</div>
+      </div>
+      <div class={`kpi kpi--total ${onHand.total < 0 ? "kpi--negative" : ""}`}>
+        <div class="kpi-label"><Icon name="piggy-bank" class="icon-sm" /> Tienen en total</div>
+        <div class="kpi-value">{formatMoney(onHand.total, cur)}</div>
+        <div class="kpi-note">Plata en todas las cuentas hoy{onHand.otherCurrencies.length ? ` · + cuentas en ${onHand.otherCurrencies.join(", ")}` : ""}</div>
       </div>
     </section>
   );
@@ -113,7 +118,7 @@ export function homeRoutes() {
         <h1 class="sr-only">Resumen de {book.name}</h1>
         <BookChips ctx={ctx} book={book} path="/" params={{ mes: key }} />
         <MonthNav path="/" book={book} monthKey={key} today={today} />
-        <Kpis s={s} prev={prev} />
+        <Kpis s={s} prev={prev} onHand={moneyOnHand(balances, book.currency)} />
 
         {s.debtPayments || s.lent || s.repaid || s.borrowed || s.cardPayments || s.untracked || s.adjustIn ? (
           <div class="card flows" aria-label="Otros movimientos del mes">

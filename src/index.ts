@@ -1,4 +1,4 @@
-/**
+﻿/**
  * Punto de composición de VIA (ARQ-6): aquí, y solo aquí, se crean las implementaciones concretas
  * (D1, Telegram, IA, reloj) y se inyectan en el bot, el panel y el cron.
  */
@@ -12,6 +12,7 @@ import { createAiExtractor } from "./infra/ai";
 import { BOT_COMMANDS, Telegram, type TgUpdate } from "./infra/telegram";
 import { handleUpdate } from "./bot/router";
 import { runReminders } from "./bot/reminders";
+import { runSchedules } from "./bot/schedules";
 import type { BotDeps } from "./bot/deps";
 import { createWeb, type WebVars } from "./web/app";
 
@@ -105,7 +106,7 @@ app.get("/__dev/outbox", async (c) => {
 /** Borra los datos de la simulación. Conserva las categorías globales activas; borra las archivadas (las crean las pruebas). */
 app.post("/__dev/reset", async (c) => {
   const tables = [
-    "transactions", "drafts", "chat_state", "invites", "login_tokens", "sessions", "reminder_log", "ai_usage", "outbox",
+    "schedule_runs", "transactions", "schedules", "drafts", "chat_state", "invites", "login_tokens", "sessions", "reminder_log", "ai_usage", "outbox",
     "household_members", "accounts",
   ];
   await c.env.DB.batch([
@@ -125,6 +126,14 @@ app.post("/__dev/reminders", async (c) => {
   const now = at ? new Date(at) : new Date();
   const deps = botDeps(c.env, new URL(c.req.url).origin, buildDeps(c.env, () => now));
   return c.json(await runReminders(deps, tzOffset(c.env), now));
+});
+
+/** Ejecuta los programados como si fuera cierta hora (?at=ISO UTC). */
+app.post("/__dev/schedules", async (c) => {
+  const at = c.req.query("at");
+  const now = at ? new Date(at) : new Date();
+  const deps = botDeps(c.env, new URL(c.req.url).origin, buildDeps(c.env, () => now));
+  return c.json(await runSchedules(deps, tzOffset(c.env), now));
 });
 
 /** Panel web: recibe las dependencias ya armadas. */
@@ -148,6 +157,12 @@ export default {
   async scheduled(_event: ScheduledController, env: Env, ctx: ExecutionContext) {
     const now = new Date();
     const deps = botDeps(env, "", buildDeps(env, () => now));
-    ctx.waitUntil(runReminders(deps, tzOffset(env), now).then((r) => console.log(`Recordatorios enviados: ${r.sent}`)));
+    ctx.waitUntil(
+      runSchedules(deps, tzOffset(env), now)
+        .then((r) => console.log(`Programados avisados: ${r.sent}`))
+        .catch((err) => console.error("Programados fallaron:", err))
+        .then(() => runReminders(deps, tzOffset(env), now))
+        .then((r) => console.log(`Recordatorios enviados: ${r.sent}`)),
+    );
   },
 } satisfies ExportedHandler<Env>;

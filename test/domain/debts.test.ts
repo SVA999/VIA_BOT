@@ -117,7 +117,7 @@ describe("resumen con deudas", () => {
   let tid = 0;
   const tx = (t: Partial<Transaction>): Transaction => ({
     id: ++tid, book_id: 10, type: "expense", amount: 0, currency: "COP", account_id: nu.id, to_account_id: null, to_amount: null,
-    category_id: null, description: "", occurred_on: TODAY, person_id: 3, created_by: 3, source: "quick", created_at: "", deleted_at: null, ...t,
+    category_id: null, description: "", occurred_on: TODAY, person_id: 3, created_by: 3, source: "quick", schedule_id: null, created_at: "", deleted_at: null, ...t,
   });
 
   it("los abonos y préstamos se descuentan de lo que queda; un movimiento entre cuentas propias no", () => {

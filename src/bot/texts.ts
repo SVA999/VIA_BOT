@@ -1,4 +1,4 @@
-/** Textos del chat (HTML de Telegram). Aquí sí se usan emojis: el chat no tiene íconos (ADR-0007). */
+﻿/** Textos del chat (HTML de Telegram). Aquí sí se usan emojis: el chat no tiene íconos (ADR-0007). */
 import { formatMoney } from "../domain/money";
 import { compareText, debtProgress, type YearReport } from "../domain/summary";
 import { esc } from "../domain/text";
@@ -35,7 +35,7 @@ Prestar: <code>presté 100000 a Pedro nequi</code>
 Te pagaron: <code>Pedro me pagó 50000 nequi</code> · Ver: /prestamos
 
 <b>Ver cómo vamos</b>
-/hoy · /semana · /mes · /anio · /saldos
+/hoy · /semana · /mes · /anio · /saldos · /fijos
 /ultimos — corregir o borrar
 /panel — abrir el panel con gráficas
 

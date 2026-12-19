@@ -4,7 +4,7 @@
  */
 
 export type TxType = "expense" | "income" | "transfer" | "adjust";
-export type TxSource = "quick" | "ai" | "photo" | "web" | "command";
+export type TxSource = "quick" | "ai" | "photo" | "web" | "command" | "schedule";
 
 export interface Person {
   id: number;
@@ -91,6 +91,7 @@ export interface Transaction {
   person_id: number | null;
   created_by: number | null;
   source: TxSource;
+  schedule_id: number | null;
   created_at: string;
   deleted_at: string | null;
 }
@@ -112,6 +113,8 @@ export interface Draft {
   newAccount?: { name: string; kind: "debt" | "receivable"; side: "from" | "to" } | null;
   /** Aviso de saldo insuficiente ya mostrado (LIB-7): con él, "Guardar igual" guarda sin volver a preguntar */
   warning?: string | null;
+  /** Programado que lo creó (PROG-10) */
+  scheduleId?: number | null;
 }
 
 /** Cuentas de plata que avisan si quedan en negativo (LIB-7). Tarjetas, deudas y préstamos no. */

@@ -1,4 +1,4 @@
-/** Movimientos por año y mes, con filtros avanzados y exportación (spec 007). */
+﻿/** Movimientos por año y mes, con filtros avanzados y exportación (spec 007). */
 import { Hono, type Context } from "hono";
 import { formatMoney } from "../../domain/money";
 import { PAGE_SIZES } from "../../domain/pagination";
@@ -87,6 +87,8 @@ function readFilters(c: Context<WebEnv>, ctx: PersonContext, book: Book, today: 
     if (hasta) params.hasta = hasta;
     activeCount++;
   }
+  if (q("origen") === "programado") { filter.scheduled = true; params.origen = "programado"; activeCount++; }
+  else if (q("origen")) invalid.push("origen");
   if (q("orden") === "monto") { filter.sort = "amount"; params.orden = "monto"; }
   return { filter, params, year, month, activeCount, invalid };
 }
@@ -170,6 +172,8 @@ export function movementRoutes() {
               <div class="field"><label for="f-desde">Desde</label><input id="f-desde" name="desde" type="date" max={today} value={String(f.params.desde ?? "")} />
                 <span class="hint">Si eliges fechas, reemplazan el mes.</span></div>
               <div class="field"><label for="f-hasta">Hasta</label><input id="f-hasta" name="hasta" type="date" max={today} value={String(f.params.hasta ?? "")} /></div>
+              <div class="field"><label for="f-origen">Origen</label>
+                <select id="f-origen" name="origen"><option value="">Todos</option><option value="programado" selected={f.params.origen === "programado"}>Solo pagos fijos (programados)</option></select></div>
               <div class="field"><label for="f-orden">Ordenar por</label>
                 <select id="f-orden" name="orden"><option value="">Fecha (reciente primero)</option><option value="monto" selected={f.params.orden === "monto"}>Monto (mayor primero)</option></select></div>
             </div>

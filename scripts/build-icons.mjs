@@ -1,4 +1,4 @@
-// Genera public/icons.svg: un sprite con SOLO los íconos Lucide que usa la interfaz (ADR-0007).
+﻿// Genera public/icons.svg: un sprite con SOLO los íconos Lucide que usa la interfaz (ADR-0007).
 // Uso: npm run icons   (después de agregar un nombre a la lista)
 // Lucide: https://lucide.dev · licencia ISC (ver public/icons.svg y README).
 import { readFileSync, writeFileSync } from "node:fs";
@@ -8,7 +8,7 @@ export const ICONS = [
   "log-out", "chevron-left", "chevron-right", "chevron-down", "sliders-horizontal", "search", "download", "pencil",
   "trash-2", "wallet", "arrow-down-left", "arrow-up-right", "scale", "check", "triangle-alert", "info", "circle-check",
   "users", "house", "user", "tag", "credit-card", "calendar", "piggy-bank", "undo-2", "receipt", "trending-up",
-  "trending-down", "inbox", "circle-help", "filter-x", "banknote", "link", "eye",
+  "trending-down", "inbox", "circle-help", "filter-x", "banknote", "link", "eye", "repeat", "pause", "play",
 ];
 
 const symbols = ICONS.map((name) => {

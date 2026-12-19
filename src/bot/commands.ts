@@ -1,10 +1,11 @@
-/** Despacha los comandos del chat ("/mes", "/deudas"…) a su manejador. */
+﻿/** Despacha los comandos del chat ("/mes", "/deudas"…) a su manejador. */
 import { esc, findByName, norm } from "../domain/text";
 import type { PersonContext } from "../domain/types";
 import { defaultBook } from "../services/context";
 import { bookFromWord, createDebtCommand, inviteCommand, reconcile, reminderCommand, sendPanelLink } from "./actions";
 import { handleEntry } from "./entry";
 import { debtsMessage, lastMovements, yearMessage } from "./queries";
+import { fixedMessage } from "./schedules";
 import { balancesReport, HELP_TEXT, periodReport, type Period } from "./texts";
 import type { BotDeps } from "./deps";
 
@@ -51,6 +52,10 @@ export async function handleCommand(deps: BotDeps, chatId: number, ctx: PersonCo
     case "deudas":
     case "debo":
       return void send(await debtsMessage(deps, ctx, "debt"));
+
+    case "fijos":
+    case "programados":
+      return void send(await fixedMessage(deps, ctx));
 
     case "prestamos":
     case "medeben":

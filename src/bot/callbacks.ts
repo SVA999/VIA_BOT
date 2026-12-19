@@ -1,4 +1,4 @@
-/** Botones del chat (callback_data con forma "ámbito:id:acción:arg"). */
+﻿/** Botones del chat (callback_data con forma "ámbito:id:acción:arg"). */
 import { addDays, relativeDay } from "../domain/dates";
 import { isSmallAmount, missingField, moveDraftToBook } from "../domain/drafts";
 import { formatMoney } from "../domain/money";
@@ -13,6 +13,7 @@ import {
 } from "./cards";
 import { debtNote, sendPending } from "./entry";
 import { debtsMessage, lastMovements } from "./queries";
+import { handleScheduleCallback } from "./schedules";
 import { loadTarget, rerender, saveTarget } from "./targets";
 import { balancesReport, periodReport, type Period } from "./texts";
 import type { BotDeps } from "./deps";
@@ -76,6 +77,12 @@ export async function handleCallback(deps: BotDeps, cb: TgCallbackQuery) {
     case "n":
       await tg.edit(chatId, messageId, "🙌 ¡Perfecto! Día sin gastos. Hasta mañana.");
       return void await tg.answer(cb.id, "¡Bien! 💪");
+    case "F":
+      return handleScheduleCallback(deps, cb, ctx, parts);
+    case "P":
+      await tg.answer(cb.id);
+      if (parts[1] === "fijos") await sendPanelLink(deps, chatId, ctx, "/fijos");
+      return;
     case "d":
     case "t":
       return targetAction(deps, cb, ctx, parts[0], parts[1], parts[2], parts[3]);

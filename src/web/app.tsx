@@ -1,4 +1,4 @@
-/** Panel web: arma la aplicación Hono con seguridad, sesión y rutas. Las dependencias llegan ya inyectadas en c.var.app. */
+﻿/** Panel web: arma la aplicación Hono con seguridad, sesión y rutas. Las dependencias llegan ya inyectadas en c.var.app. */
 import { Hono } from "hono";
 import type { Env } from "../env";
 import type { Person } from "../domain/types";
@@ -10,6 +10,7 @@ import { registerRoutes } from "./routes/register";
 import { movementRoutes } from "./routes/movements";
 import { reportRoutes } from "./routes/reports";
 import { debtRoutes } from "./routes/debts";
+import { fixedRoutes } from "./routes/fixed";
 import { adminRoutes } from "./routes/admin";
 
 export interface WebVars {
@@ -43,6 +44,7 @@ export function createWeb() {
   web.route("/", movementRoutes());
   web.route("/", reportRoutes());
   web.route("/", debtRoutes());
+  web.route("/", fixedRoutes());
   web.route("/admin", adminRoutes());
   return web;
 }

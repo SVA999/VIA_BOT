@@ -1,6 +1,6 @@
-# 012 — Movimientos programados: ingresos, suscripciones, cuotas y bonos
+﻿# 012 — Movimientos programados: ingresos, suscripciones, cuotas y bonos
 
-- Estado: propuesta (iteración 3)
+- Estado: implementada (iteración 3, aprobada 2026-12-18)
 - Relacionado: spec 002 (LIB-7), spec 003 (deudas), spec 005 (UI-27), spec 006 (CAT-7), ADR-0008
 
 ## Objetivo
@@ -31,7 +31,7 @@ Un molde de movimiento con:
   la próxima ejecución registra lo pendiente (máximo los últimos 31 días), con la fecha que le correspondía.
 - Al crear uno cuyo día de este mes ya pasó, el formulario pregunta "¿También registrar el de este mes?" (por defecto: no).
 
-### Avisos por el chat (a la persona del programado)
+### Avisos por el chat (a todas las personas del libro)
 - Automático: "💳 Se recargó el **Bono mercado**: +$450.000. Saldo: $612.000" con **Deshacer**.
 - Automático que deja una cuenta de plata en negativo: se registra igual (el cobro ya ocurrió) y el aviso agrega
   "⚠️ Nequi quedó en −$X" (coherente con LIB-7).
@@ -60,7 +60,9 @@ Un molde de movimiento con:
 - **PROG-9** El aviso de un automático tiene Deshacer y, si deja una cuenta de plata en negativo, lo dice.
 - **PROG-10** Los movimientos creados por un programado quedan marcados (origen "programado") y se pueden filtrar en Movimientos.
 
-## Preguntas abiertas
-1. **Base de datos**: se necesita una tabla nueva (`schedules` y `schedule_runs`). ADR-0008 dice editar `0001` mientras no haya datos
-   reales, lo que obliga a recrear tu base local de pruebas. ¿La recreamos, o pasamos ya a migraciones nuevas (`0002_…`)?
-2. ¿Los avisos de un programado de la Casa van solo a quien lo creó o a todas las personas del hogar?
+## Decisiones
+- **Base de datos** (2026-12-18): las tablas `schedules` y `schedule_runs` (y `transactions.schedule_id`) van en `0001_init.sql`
+  según ADR-0008; la base local de pruebas se recrea.
+- **Avisos de la Casa** (2026-12-18): los avisos y recordatorios de un programado de un libro compartido llegan a **todas las
+  personas del libro**. Si es un recordatorio, la primera respuesta («Ya lo pagué», «Otro monto», «Mañana», «No este mes») vale
+  para todos y los demás ven en su mensaje quién lo resolvió; nunca se registra dos veces (PROG-1).

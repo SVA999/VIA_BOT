@@ -1,5 +1,5 @@
-/** Cálculos de resúmenes (funciones puras sobre listas de movimientos). */
-import type { Account, Category, DebtRow, Person, Transaction } from "./types";
+﻿/** Cálculos de resúmenes (funciones puras sobre listas de movimientos). */
+import { CASH_KINDS, type Account, type Category, type DebtRow, type Person, type Transaction } from "./types";
 
 export interface CategoryTotal {
   categoryId: number | null;
@@ -236,4 +236,15 @@ export function yearReport(
   const spent = (m: MonthRow) => m.expense + m.untracked;
   const max = months.reduce((best, m) => (spent(m) > (best ? spent(best) : 0) ? m : best), null as MonthRow | null);
   return { year, currency, months, totals, averages, categories: cats, byAccount, byPerson: summary.byPerson, topMonth: max?.month ?? null };
+}
+
+/**
+ * "Tienen en total" (UI-27): suma de los saldos de las cuentas de plata (efectivo, bancos, billeteras, ahorro, bonos),
+ * con el saldo inicial. Sin tarjetas, deudas ni préstamos. Las cuentas en otra moneda se avisan aparte.
+ */
+export function moneyOnHand(balances: Array<{ account: Pick<Account, "kind" | "currency">; balance: number }>, currency: string): { total: number; otherCurrencies: string[] } {
+  const cash = balances.filter((b) => CASH_KINDS.includes(b.account.kind));
+  const total = cash.filter((b) => b.account.currency === currency).reduce((s, b) => s + b.balance, 0);
+  const otherCurrencies = Array.from(new Set(cash.filter((b) => b.account.currency !== currency).map((b) => b.account.currency)));
+  return { total, otherCurrencies };
 }
